@@ -1,5 +1,6 @@
 //! A file manager. Usage: files [FOLDER]; files --type FILE tells its type and the programs for it, the default first
-//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
+//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs: dragging. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
+mod drag;
 mod icons;
 mod list;
 mod menu;
@@ -72,6 +73,9 @@ pub struct App {
     right: bool,                   // the pane in use is the right one
     share: f32,                    // how much of the width the left one has
     other_area: Option<egui::Rect>, // where the other one is
+    drag: Option<drag::Drag>,      // see drag.rs
+    dropped: Option<drag::Dropped>,
+    mouse: Option<drag::Mouse>,
     back: Vec<PathBuf>,
     forward: Vec<PathBuf>,
 }
@@ -79,7 +83,7 @@ pub struct App {
 impl App {
     fn new(dir: PathBuf) -> Self {
         let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, back: vec![], forward: vec![] };
         app.reload();
         app
     }
@@ -262,6 +266,7 @@ impl App {
         ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
             for (name, path) in places {
                 let r = ui.selectable_label(self.dir == path, name);
+                self.drop_here(r.rect, &path);
                 if r.clicked() { self.go(path); } else if r.middle_clicked() { self.open_tab(path, false); }
             }
         });
@@ -273,8 +278,11 @@ impl eframe::App for App {
         self.take_found(ctx);
         self.with_other(|app| app.take_found(ctx));
         parts::unpack::finished(self);
-        self.choose_pane(ctx);
-        self.keys(ctx);
+        self.follow_drag(ctx);
+        if self.drag.is_none() && self.dropped.is_none() {
+            self.choose_pane(ctx);
+            self.keys(ctx);
+        }
         egui::TopBottomPanel::top("menu").show(ctx, |ui| self.menu_bar(ui));
         if self.tabs.len() > 1 { egui::TopBottomPanel::top("tabs").show(ctx, |ui| self.tab_bar(ui)); }
         egui::TopBottomPanel::top("address").frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(6.0)).show(ctx, |ui| self.address_bar(ui));
@@ -290,6 +298,7 @@ impl eframe::App for App {
         });
         egui::SidePanel::left("places").default_width(150.0).show(ctx, |ui| self.places(ui));
         egui::CentralPanel::default().show(ctx, |ui| self.panes(ui));
+        self.finish_drag(ctx);
         if let Some(part) = self.dialog.as_ref().map(|d| d.part) { part.show(self, ctx); }
     }
 }
@@ -313,6 +322,8 @@ fn main() -> eframe::Result {
     eframe::run_native("Files", options, Box::new(|cc| {
         cc.egui_ctx.set_theme(egui::Theme::Dark);
         cc.egui_ctx.all_styles_mut(|s| { s.spacing.item_spacing = [6.0, 4.0].into(); s.spacing.button_padding = [9.0, 4.0].into(); s.interaction.selectable_labels = false; });
-        Ok(Box::new(App::new(dir)))
+        let mut app = App::new(dir);
+        app.mouse = drag::Mouse::new(cc);
+        Ok(Box::new(app))
     }))
 }

@@ -7,7 +7,7 @@ mod new_folder;
 mod open_with;
 mod properties;
 mod rename;
-mod transfer;
+pub mod transfer;
 pub mod unpack;
 
 use crate::{App, Dialog};

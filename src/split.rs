@@ -76,6 +76,7 @@ impl App {
     fn pane(&mut self, ui: &mut Ui, area: Rect, split: Option<bool>) {
         ui.scope_builder(UiBuilder::new().id(egui::Id::new(("pane", self.pane))).max_rect(area), |ui| {
             ui.set_clip_rect(area.intersect(ui.clip_rect()));
+            if self.search.is_none() { self.drop_here(area, &self.dir.clone()); }
             if let Some(used) = split { self.pane_title(ui, used); }
             if split == Some(false) {
                 let v = ui.visuals_mut();

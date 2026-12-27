@@ -23,7 +23,7 @@ impl App {
             for i in first..last.min(entries.len()) {
                 let e = &entries[i];
                 let rect = place(i).shrink(3.0);
-                let r = ui.interact(rect, ui.id().with(&e.path), Sense::click());
+                let r = ui.interact(rect, ui.id().with(&e.path), Sense::click_and_drag());
                 let (marked, visuals) = (self.selected.contains(&e.path), ui.visuals());
                 if marked { ui.painter().rect_filled(rect, 5.0, visuals.selection.bg_fill); }
                 else if r.hovered() { ui.painter().rect_filled(rect, 5.0, visuals.widgets.hovered.weak_bg_fill); }

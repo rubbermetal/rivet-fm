@@ -44,7 +44,7 @@ impl App {
         let mut table = TableBuilder::new(ui);
         if self.scroll && let Some(i) = self.cursor { table = table.scroll_to_row(i, None); }
         self.scroll = false;
-        table.striped(true).sense(Sense::click()).auto_shrink(false).cell_layout(egui::Layout::left_to_right(egui::Align::Center))
+        table.striped(true).sense(Sense::click_and_drag()).auto_shrink(false).cell_layout(egui::Layout::left_to_right(egui::Align::Center))
             .column(Column::remainder().at_least(100.0).clip(true)).column(Column::exact(size)).columns(Column::exact(modified), dated as usize)
             .header(26.0, |mut header| {
                 for (title, by) in [("Name", Sort::Name), ("Size", Sort::Size), ("Modified", Sort::Modified)].into_iter().take(2 + dated as usize) {
@@ -86,6 +86,11 @@ impl App {
     pub fn clicks(&mut self, r: &egui::Response, i: usize, opened: &mut Option<PathBuf>) {
         // A menu can change the folder or the tab while the old list is still being drawn.
         let Some((path, is_dir)) = self.entries.get(i).map(|e| (e.path.clone(), e.is_dir)) else { return };
+        if is_dir { self.drop_here(r.interact_rect, &path); }
+        if r.drag_started_by(egui::PointerButton::Primary) {
+            if !self.selected.contains(&path) { self.mark(i, Default::default()); }
+            self.start_drag();
+        }
         if r.clicked() { self.mark(i, r.ctx.input(|i| i.modifiers)); }
         if r.secondary_clicked() && !self.selected.contains(&path) { self.mark(i, Default::default()); }
         if r.double_clicked() { *opened = Some(path.clone()); }

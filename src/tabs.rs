@@ -111,6 +111,8 @@ impl App {
                     let r = ui.interact(rect, id, Sense::click()).on_hover_text(dir.display().to_string());
                     let cross = Rect::from_center_size(pos2(rect.right() - 15.0, rect.center().y), vec2(18.0, 18.0));
                     let x = ui.interact(cross, id.with("close"), Sense::click());
+                    let dir = dir.clone();
+                    self.drop_here(r.interact_rect, &dir);
                     let v = ui.visuals();
                     if open {
                         ui.painter().rect_filled(rect, 4.0, v.widgets.inactive.weak_bg_fill);

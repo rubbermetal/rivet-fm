@@ -10,30 +10,34 @@ pub fn copy(app: &mut App, cut: bool) {
     app.status = format!("{} {}", count(app.clipboard.len()), if cut { "cut" } else { "copied" });
 }
 
-/// Puts what copy() remembered into the folder that is open, under names nothing has yet.
+/// Puts what copy() remembered into the folder that is open.
 pub fn paste(app: &mut App) {
-    let (sources, cut) = (app.clipboard.clone(), app.clipboard_cut);
+    let (sources, cut, dir) = (app.clipboard.clone(), app.clipboard_cut, app.dir.clone());
     if cut { app.clipboard.clear(); } // a copy can be pasted again, a move only once
-    if sources.is_empty() { return; }
-    let dir = app.dir.clone();
+    if !sources.is_empty() { bring(app, &sources, &dir, cut); }
+}
+
+/// Copies entries into a folder, or moves them, under names nothing has yet; and selects them where that folder is open.
+pub fn bring(app: &mut App, sources: &[PathBuf], dir: &Path, cut: bool) {
     let (mut arrived, mut failed) = (vec![], vec![]);
-    for source in &sources {
+    for source in sources {
         // Moving an entry into the folder it is already in would only make a second copy of it.
-        if cut && source.parent() == Some(dir.as_path()) { continue; }
-        match place(source, &dir, cut) {
+        if cut && source.parent() == Some(dir) { continue; }
+        match place(source, dir, cut) {
             Ok(to) => arrived.push(to),
             Err(problem) => failed.push(format!("{}: {problem}", file_name(source))),
         }
     }
     app.reload();
-    app.selected = arrived.iter().filter(|p| p.symlink_metadata().is_ok()).cloned().collect();
-    app.anchor = arrived.first().and_then(|first| app.entries.iter().position(|e| e.path == *first));
-    let verb = if cut { "Moved" } else { "Pasted" };
-    app.status = if failed.is_empty() {
-        format!("{verb} {} into {}", count(arrived.len()), dir.display())
-    } else {
-        format!("{verb} {} into {}; {} failed: {}", count(arrived.len()), dir.display(), count(failed.len()), failed.join("; "))
+    let select = |app: &mut App| if app.dir == dir && app.search.is_none() {
+        app.selected = arrived.iter().filter(|p| p.symlink_metadata().is_ok()).cloned().collect();
+        app.anchor = arrived.first().and_then(|first| app.entries.iter().position(|e| e.path == *first));
     };
+    select(app);
+    app.with_other(select);
+    let verb = if cut { "Moved" } else { "Copied" };
+    app.status = format!("{verb} {} into {}", count(arrived.len()), dir.display());
+    if !failed.is_empty() { app.status += &format!("; {} failed: {}", count(failed.len()), failed.join("; ")); }
 }
 
 /// Puts one entry into `dir` under a free name, and says where it went. cut: it is moved, not copied.

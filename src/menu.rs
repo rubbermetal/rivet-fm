@@ -4,7 +4,7 @@ use eframe::egui::{self, Align, Button, Layout, Sense, Stroke, Ui, pos2, vec2};
 use std::path::{Path, PathBuf};
 
 /// One line of a menu. Returns true when it was chosen; the menu closes by itself.
-fn item(ui: &mut Ui, enabled: bool, label: &str, keys: &str) -> bool {
+pub fn item(ui: &mut Ui, enabled: bool, label: &str, keys: &str) -> bool {
     ui.add_enabled(enabled, Button::new(label).shortcut_text(keys)).clicked()
 }
 
@@ -133,6 +133,7 @@ impl App {
             }
             let name = step.file_name().map_or("/".into(), |n| n.to_string_lossy().into_owned());
             let r = ui.add(Button::new(name).frame_when_inactive(false));
+            self.drop_here(r.interact_rect, &step);
             if r.middle_clicked() { self.open_tab(step, false); } else if r.clicked() && step != self.dir { self.go(step); }
         }
     }
