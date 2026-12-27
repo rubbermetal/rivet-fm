@@ -49,11 +49,18 @@ impl App {
         ui.separator();
         ui.menu_button("Sort By", |ui| {
             let old = (self.sort, self.descending);
-            for (label, by) in [("Name", Sort::Name), ("Size", Sort::Size), ("Modified", Sort::Modified)] { ui.radio_value(&mut self.sort, by, label); }
+            let trash = self.in_trash();
+            for by in Sort::ALL { ui.radio_value(&mut self.sort, by, by.title(trash)); }
             ui.separator();
             ui.radio_value(&mut self.descending, false, "Ascending");
             ui.radio_value(&mut self.descending, true, "Descending");
             if old != (self.sort, self.descending) { self.reload(); }
+        });
+        ui.menu_button("Group By", |ui| self.group_items(ui));
+        ui.add_enabled_ui(!self.icon_view, |ui| {
+            // Open until a click elsewhere, to choose several.
+            let stay = egui::containers::menu::MenuConfig::new().close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+            egui::containers::menu::SubMenuButton::new("Columns").config(stay).ui(ui, |ui| self.column_items(ui));
         });
         if ui.checkbox(&mut self.show_hidden, "Show Hidden Files").changed() { self.reload(); ui.close(); }
         if item(ui, true, "Refresh", "F5") { self.reload(); }

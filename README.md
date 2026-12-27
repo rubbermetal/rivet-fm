@@ -63,6 +63,8 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 
 A file opens in the default program for its type (`~/.config/mimeapps.list`), else in an installed program whose menu entry says that it opens the type (`MimeType=`). Open With > Other Program sets another default. Archives are unpacked with `bsdtar`, or `tar` and `unzip`.
 
+View > Columns, or a right click on the head of the list, chooses the columns: size, type, modified, created, owner, permissions; a click on one sorts by it. A narrow pane leaves out those that do not fit. View > Group By puts headings between the entries: type, date, size or first letter, in both views. Both are kept in `~/.config/rivet-fm/view.json`.
+
 Copying and moving go on in the background, with the progress and a Cancel button above the bottom line. An entry that is stopped halfway is taken away again; a moved one leaves its old place only when all of it has arrived.
 
 Trash, in the left column, shows what was deleted, from where and when, on every drive. Restore puts it back, under a new name when the old one is taken; Delete For Good and Empty Trash ask first.
@@ -75,7 +77,7 @@ Drives, in the left column, shows the mounted drives with how full they are, and
 
 ## Source
 
-`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `address.rs` typing an address · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs`, `contents.rs`, `documents.rs` search · `tabs.rs` tabs · `split.rs` split view · `sweep.rs` selecting with a box · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo · `jobs.rs` copying in the background · `bookmarks.rs` bookmarks · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
+`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `address.rs` typing an address · `groups.rs` columns, sorting, groups · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs`, `contents.rs`, `documents.rs` search · `tabs.rs` tabs · `split.rs` split view · `sweep.rs` selecting with a box · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo · `jobs.rs` copying in the background · `bookmarks.rs` bookmarks · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
 
 ## Test
 

@@ -252,6 +252,11 @@ pub fn type_of(path: &Path, meta: &std::fs::Metadata) -> String {
     let kind = meta.file_type();
     if kind.is_symlink() { return format!("Symbolic link to {}", std::fs::read_link(path).map_or(String::new(), |t| t.display().to_string())); }
     if kind.is_dir() { return "Folder".into(); }
+    file_type(path)
+}
+
+/// "txt file"
+pub fn file_type(path: &Path) -> String {
     match path.extension().map(|e| e.to_string_lossy().to_lowercase()) {
         Some(ext) => format!("{ext} file"),
         None => "File".into(),

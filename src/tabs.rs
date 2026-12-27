@@ -1,11 +1,11 @@
 //! Tabs. The open tab lives in App itself; the others wait in App::tabs, and switching swaps them.
-use crate::{App, Entry, Sort, search::Search};
+use crate::{App, Entry, Sort, groups::Group, search::Search};
 use eframe::egui::{self, Align, FocusDirection, FontId, Key, Modifiers, PointerButton, Rect, Sense, Stroke, Ui, pos2, text::LayoutJob, vec2};
 use std::path::{Path, PathBuf};
 
 /// Swaps what a pane has for itself between App and a Tab.
 macro_rules! swap_pane {
-    ($app:expr, $tab:expr) => { $crate::tabs::swap_pane!($app, $tab; pane dir all entries selected anchor cursor icon_view sort descending filter search back forward) };
+    ($app:expr, $tab:expr) => { $crate::tabs::swap_pane!($app, $tab; pane dir all entries groups selected anchor cursor icon_view sort descending filter search back forward) };
     ($app:expr, $tab:expr; $($field:ident)*) => { $(std::mem::swap(&mut $app.$field, &mut $tab.$field);)* };
 }
 pub(crate) use swap_pane;
@@ -17,6 +17,7 @@ pub struct Tab {
     pub dir: PathBuf,
     pub all: Vec<Entry>,
     pub entries: Vec<Entry>,
+    pub groups: Vec<Group>,
     pub selected: Vec<PathBuf>,
     pub anchor: Option<usize>,
     pub cursor: Option<usize>,
@@ -33,7 +34,7 @@ pub struct Tab {
 
 impl Tab {
     pub fn new(id: u64, dir: PathBuf, icon_view: bool, sort: Sort, descending: bool) -> Self {
-        Tab { id, pane: id, dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, icon_view, sort, descending, filter: String::new(), search: None, back: vec![], forward: vec![], other: None, right: false }
+        Tab { id, pane: id, dir, all: vec![], entries: vec![], groups: vec![], selected: vec![], anchor: None, cursor: None, icon_view, sort, descending, filter: String::new(), search: None, back: vec![], forward: vec![], other: None, right: false }
     }
 }
 

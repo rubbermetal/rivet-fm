@@ -23,7 +23,7 @@ fn time(t: std::io::Result<SystemTime>) -> Option<String> {
 }
 
 /// "rwxr-xr-x (755)"
-fn mode_text(mode: u32) -> String {
+pub fn mode_text(mode: u32) -> String {
     let bits: String = (0..9).map(|i| if mode & (0o400 >> i) != 0 { ['r', 'w', 'x'][i % 3] } else { '-' }).collect();
     format!("{bits} ({:03o})", mode & 0o7777)
 }
@@ -90,7 +90,7 @@ impl App {
         if self.in_trash() { return; }
         let [path] = &self.selected[..] else { return };
         let Some(new) = list::entry(path) else { return };
-        for e in self.all.iter_mut().chain(&mut self.entries).filter(|e| e.path == *path) { (e.size, e.modified) = (new.size, new.modified.clone()); }
+        for e in self.all.iter_mut().chain(&mut self.entries).filter(|e| e.path == *path) { (e.size, e.modified, e.uid, e.mode) = (new.size, new.modified.clone(), new.uid, new.mode); }
     }
 
     pub fn details_panel(&mut self, ctx: &Context) {

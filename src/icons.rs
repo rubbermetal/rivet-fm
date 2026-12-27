@@ -1,6 +1,6 @@
 //! The icon view: the entries as a grid of big icons with their names below.
-use crate::App;
-use eframe::egui::{self, Align, FontId, Rect, Sense, pos2, scroll_area::ScrollSource, text::LayoutJob, vec2};
+use crate::{App, groups::Grid};
+use eframe::egui::{self, Align, Align2, FontId, Rect, Sense, pos2, scroll_area::ScrollSource, text::LayoutJob, vec2};
 
 const CELL: egui::Vec2 = vec2(116.0, 104.0);
 
@@ -17,15 +17,20 @@ impl App {
         self.page = (area.y / CELL.y).max(1.0) as usize * self.columns;
         let columns = self.columns;
         let scroll = std::mem::take(&mut self.scroll);
+        let grid = Grid::new(&self.groups, columns, CELL);
         egui::ScrollArea::vertical().auto_shrink(false).scroll_source(ScrollSource { drag: false, ..ScrollSource::ALL }).show_viewport(ui, |ui, seen| {
             let start = ui.min_rect().min;
             origin = start;
-            ui.set_height(entries.len().div_ceil(columns) as f32 * CELL.y);
-            let place = |i: usize| Rect::from_min_size(start + vec2((i % columns) as f32 * CELL.x, (i / columns) as f32 * CELL.y), CELL);
+            ui.set_height(grid.height);
+            let place = |i: usize| grid.place(i).translate(start.to_vec2());
+            for (title, top, count) in grid.titles() {
+                let at = start + vec2(8.0, top + Grid::HEAD / 2.0);
+                let r = ui.painter().text(at, Align2::LEFT_CENTER, title, FontId::proportional(13.0), ui.visuals().strong_text_color());
+                ui.painter().text(pos2(r.right() + 8.0, at.y), Align2::LEFT_CENTER, count, FontId::proportional(13.0), ui.visuals().weak_text_color());
+            }
             if scroll && let Some(i) = self.cursor { ui.scroll_to_rect(place(i), None); }
-            let (first, last) = ((seen.min.y / CELL.y) as usize * columns, ((seen.max.y / CELL.y) as usize + 1) * columns);
-            for i in first..last.min(entries.len()) {
-                let e = &entries[i];
+            for i in grid.between(seen.min.y, seen.max.y) {
+                let Some(e) = entries.get(i) else { continue };
                 let rect = place(i).shrink(3.0);
                 let r = ui.interact(rect, ui.id().with(&e.path), Sense::click_and_drag());
                 let (marked, visuals) = (self.selected.contains(&e.path), ui.visuals());
@@ -48,11 +53,9 @@ impl App {
                 }
             }
         });
-        let count = entries.len();
         self.sweep_over(ui, view, origin, |b| {
-            let top = (b.top() / CELL.y).max(0.0) as usize * columns;
             // What counts is the middle of a cell, where the icon and the name are.
-            (top..count).take_while(|i| (i / columns) as f32 * CELL.y <= b.bottom()).filter(|i| Rect::from_min_size(pos2((i % columns) as f32 * CELL.x, (i / columns) as f32 * CELL.y), CELL).shrink2(vec2(22.0, 8.0)).intersects(b)).collect()
+            grid.between(b.top(), b.bottom()).into_iter().filter(|i| grid.place(*i).shrink2(vec2(22.0, 8.0)).intersects(b)).collect()
         });
         if let Some(path) = opened { self.open_entry(path); }
     }

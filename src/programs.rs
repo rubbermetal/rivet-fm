@@ -19,6 +19,14 @@ fn home(variable: &str, usual: &str) -> PathBuf {
     env::var_os(variable).filter(|v| !v.is_empty()).map_or_else(|| crate::home().join(usual), PathBuf::from)
 }
 
+/// The new file takes the place of the old one in one step; when that is a link, of what it leads to.
+pub fn save(file: &Path, text: &str) -> std::io::Result<()> {
+    let file = file.canonicalize().unwrap_or(file.into());
+    if let Some(dir) = file.parent() { std::fs::create_dir_all(dir)?; }
+    let new = file.with_extension(format!("{}.new", std::process::id()));
+    std::fs::write(&new, text).and_then(|()| std::fs::rename(&new, &file)).inspect_err(|_| { let _ = std::fs::remove_file(&new); })
+}
+
 pub fn config_home() -> PathBuf { home("XDG_CONFIG_HOME", ".config") }
 
 pub fn data_home() -> PathBuf { home("XDG_DATA_HOME", ".local/share") }

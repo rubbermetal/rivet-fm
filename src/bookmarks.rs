@@ -37,13 +37,7 @@ fn read(file: &Path) -> Result<Vec<Bookmark>, String> {
     }
 }
 
-/// The new file takes the place of the old one in one step; when that is a link, of what it leads to.
-fn write(file: &Path, all: &[Bookmark]) -> std::io::Result<()> {
-    let file = file.canonicalize().unwrap_or(file.into());
-    if let Some(dir) = file.parent() { fs::create_dir_all(dir)?; }
-    let new = file.with_extension(format!("{}.new", std::process::id()));
-    fs::write(&new, text(all)).and_then(|()| fs::rename(&new, &file)).inspect_err(|_| { let _ = fs::remove_file(&new); })
-}
+fn write(file: &Path, all: &[Bookmark]) -> std::io::Result<()> { programs::save(file, &text(all)) }
 
 /// Takes one from its place and puts it before the one that is at `to`.
 fn put(all: &mut Vec<Bookmark>, from: usize, to: usize) {

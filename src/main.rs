@@ -1,10 +1,11 @@
 //! A file manager. Usage: rivet-fm [FOLDER]; rivet-fm --type FILE tells its type and the programs for it, the default first
-//! main.rs: state, keys and window. menu.rs: menus and address bar. address.rs: typing an address. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. sweep.rs: selecting with a box. trash_view.rs: the trash. jobs.rs: copying in the background. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
+//! main.rs: state, keys and window. menu.rs: menus and address bar. address.rs: typing an address. groups.rs: columns, sorting and groups. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. sweep.rs: selecting with a box. trash_view.rs: the trash. jobs.rs: copying in the background. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
 mod address;
 mod details;
 mod drag;
 mod drag_out;
 mod drives;
+mod groups;
 mod icons;
 mod jobs;
 mod list;
@@ -35,16 +36,14 @@ pub struct Entry {
     pub is_dir: bool,
     pub size: u64,
     pub modified: String, // "2026-12-27 14:05"; in the trash: when it was deleted
+    pub created: String, // empty when the drive does not know
+    pub uid: u32,
+    pub mode: u32,
     pub from: Option<PathBuf>, // in the trash: the folder it was in
     pub hit: Option<String>, // found by its contents: "12: the line"
 }
 
-#[derive(Clone, Copy, PartialEq)]
-pub enum Sort {
-    Name,
-    Size,
-    Modified,
-}
+pub use groups::Sort;
 
 /// The dialog that is open. A part fills it in open() and draws it in show().
 pub struct Dialog {
@@ -59,6 +58,9 @@ pub struct App {
     pub dir: PathBuf,
     all: Vec<Entry>,               // what is in the folder
     pub entries: Vec<Entry>,       // what the list shows, sorted and filtered
+    pub groups: Vec<groups::Group>, // the headings between them
+    pub group_by: groups::By,
+    pub shown: Vec<Sort>,          // the columns beside the name
     pub selected: Vec<PathBuf>,    // the marked entries
     pub anchor: Option<usize>,     // where a Shift selection starts
     pub cursor: Option<usize>,     // the entry that the arrow keys go on from
@@ -111,7 +113,8 @@ pub struct App {
 
 impl App {
     fn new(dir: PathBuf, ctx: &egui::Context) -> Self {
-        let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), typed: None, search: None,
+        let (shown, group_by) = groups::chosen();
+        let mut app = App { dir, all: vec![], entries: vec![], groups: vec![], group_by, shown, selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), typed: None, search: None,
             status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, sweep: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), many: None, drives: Default::default(), bookmarks: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
         app.reload();
         app
@@ -150,15 +153,7 @@ impl App {
         let filter = self.filter.to_lowercase();
         let from = self.search.as_ref().map_or(&self.all, |s| if s.text.trim().is_empty() { &self.all } else { &s.found });
         self.entries = from.iter().filter(|e| (self.show_hidden || e.from.is_some() || !e.name.starts_with('.')) && e.name.to_lowercase().contains(&filter)).cloned().collect();
-        let (sort, down) = (self.sort, self.descending);
-        self.entries.sort_by(|a, b| {
-            let order = match sort {
-                Sort::Name => list::by_name(&a.name, &b.name),
-                Sort::Size => a.size.cmp(&b.size),
-                Sort::Modified => a.modified.cmp(&b.modified),
-            };
-            b.is_dir.cmp(&a.is_dir).then(if down { order.reverse() } else { order })
-        });
+        (self.entries, self.groups) = groups::sort(std::mem::take(&mut self.entries), self.group_by, self.sort, self.descending);
         // The numbers belong to the old list: follow the selected entry, or stay near the same place.
         let last = self.entries.len().checked_sub(1);
         self.cursor = match &self.selected[..] {
