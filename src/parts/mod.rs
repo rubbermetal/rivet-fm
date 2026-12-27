@@ -1,0 +1,122 @@
+//! What the file manager can do. Each part has its own file with open(), called by its key or menu entry,
+//! and, when it has a dialog, show(), called for every frame while the dialog is open.
+//! new_folder.rs is finished: it shows how a part with a dialog works.
+mod delete;
+mod new_file;
+mod new_folder;
+mod properties;
+mod rename;
+mod transfer;
+
+use crate::{App, Dialog};
+use eframe::egui::{self, Key, Modifiers, RichText};
+use std::path::PathBuf;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Part { NewFolder, NewFile, Rename, Copy, Cut, Paste, Delete, Properties }
+
+impl Part {
+    pub const ALL: [Part; 8] = [Part::NewFolder, Part::NewFile, Part::Rename, Part::Copy, Part::Cut, Part::Paste, Part::Delete, Part::Properties];
+
+    pub fn label(self) -> &'static str {
+        match self { Part::NewFolder => "New Folder", Part::NewFile => "New File", Part::Rename => "Rename", Part::Copy => "Copy", Part::Cut => "Cut", Part::Paste => "Paste", Part::Delete => "Delete", Part::Properties => "Properties" }
+    }
+
+    pub fn key(self) -> Option<(Modifiers, Key)> {
+        Some(match self {
+            Part::NewFolder => (Modifiers::CTRL | Modifiers::SHIFT, Key::N),
+            Part::NewFile => (Modifiers::CTRL, Key::N),
+            Part::Rename => (Modifiers::NONE, Key::F2),
+            Part::Delete => (Modifiers::NONE, Key::Delete),
+            Part::Properties => (Modifiers::ALT, Key::Enter),
+            Part::Copy | Part::Cut | Part::Paste => return None, // App::keys calls them
+        })
+    }
+
+    /// Its keys as the menus show them.
+    pub fn keys(self) -> &'static str {
+        match self { Part::NewFolder => "Ctrl+Shift+N", Part::NewFile => "Ctrl+N", Part::Rename => "F2", Part::Copy => "Ctrl+C", Part::Cut => "Ctrl+X", Part::Paste => "Ctrl+V", Part::Delete => "Del", Part::Properties => "Alt+Enter" }
+    }
+
+    /// Whether it can be chosen now.
+    pub fn ready(self, app: &App) -> bool {
+        match self {
+            Part::NewFolder | Part::NewFile => true,
+            Part::Rename | Part::Properties => app.selected.len() == 1,
+            Part::Copy | Part::Cut | Part::Delete => !app.selected.is_empty(),
+            Part::Paste => !app.clipboard.is_empty(),
+        }
+    }
+
+    pub fn open(self, app: &mut App) {
+        if !self.ready(app) { return; }
+        match self {
+            Part::NewFolder => new_folder::open(app),
+            Part::NewFile => new_file::open(app),
+            Part::Rename => rename::open(app),
+            Part::Copy => transfer::copy(app, false),
+            Part::Cut => transfer::copy(app, true),
+            Part::Paste => transfer::paste(app),
+            Part::Delete => delete::open(app),
+            Part::Properties => properties::open(app),
+        }
+    }
+
+    pub fn show(self, app: &mut App, ctx: &egui::Context) {
+        match self {
+            Part::NewFolder => new_folder::show(app, ctx),
+            Part::NewFile => new_file::show(app, ctx),
+            Part::Rename => rename::show(app, ctx),
+            Part::Delete => delete::show(app, ctx),
+            Part::Properties => properties::show(app, ctx),
+            Part::Copy | Part::Cut | Part::Paste => {}
+        }
+    }
+}
+
+/// Opens the dialog of a part. text: what its text field starts with.
+pub fn open_dialog(app: &mut App, part: Part, targets: Vec<PathBuf>, text: &str) {
+    app.dialog = Some(Dialog { part, targets, text: text.to_string(), error: String::new(), fresh: true });
+}
+
+/// Draws a dialog with one text field. Returns the text when the user pressed Enter or the button `ok`. Escape and
+/// Cancel close it. The first `mark` characters are selected when it opens, so typing replaces them.
+pub fn ask_text(app: &mut App, ctx: &egui::Context, title: &str, ok: &str, mark: usize) -> Option<String> {
+    let dialog = app.dialog.as_mut()?;
+    let (mut done, mut cancel) = (false, false);
+    let modal = egui::Modal::new("dialog".into()).show(ctx, |ui| {
+        ui.set_width(320.0);
+        ui.heading(title);
+        ui.add_space(6.0);
+        let mut field = egui::TextEdit::singleline(&mut dialog.text).desired_width(f32::INFINITY).show(ui);
+        if dialog.fresh {
+            use egui::text::{CCursor, CCursorRange};
+            field.response.request_focus();
+            field.state.cursor.set_char_range(Some(CCursorRange::two(CCursor::new(0), CCursor::new(mark))));
+            field.state.store(ctx, field.response.id);
+            dialog.fresh = false;
+        }
+        done = field.response.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+        if !dialog.error.is_empty() { ui.label(RichText::new(&dialog.error).color(ui.visuals().error_fg_color)); }
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            done |= ui.button(ok).clicked();
+            cancel = ui.button("Cancel").clicked();
+        });
+    });
+    let text = dialog.text.clone();
+    if cancel || modal.should_close() { app.dialog = None; return None; }
+    done.then_some(text)
+}
+
+/// Shows an error in the open dialog, which stays open with the text field active.
+pub fn fail(app: &mut App, message: String) {
+    if let Some(d) = &mut app.dialog { d.error = message; d.fresh = true; }
+}
+
+/// What is wrong with a new name in the current folder, if anything.
+pub fn name_problem(app: &App, name: &str) -> Option<String> {
+    if name.is_empty() || name == "." || name == ".." { return Some("Enter a name".into()); }
+    if name.contains('/') { return Some("A name cannot contain /".into()); }
+    app.dir.join(name).symlink_metadata().is_ok().then(|| format!("{name} already exists"))
+}

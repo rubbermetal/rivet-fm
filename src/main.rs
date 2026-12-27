@@ -1,0 +1,239 @@
+//! A file manager. Usage: files [FOLDER]
+//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. parts/: one file for each thing it can do.
+mod icons;
+mod list;
+mod menu;
+mod parts;
+
+use eframe::egui::{self, Key, Modifiers, RichText};
+use parts::Part;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone)]
+pub struct Entry {
+    pub path: PathBuf,
+    pub name: String,
+    pub is_dir: bool,
+    pub size: u64,
+    pub modified: String, // "2026-12-27 14:05"
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Sort {
+    Name,
+    Size,
+    Modified,
+}
+
+/// The dialog that is open. A part fills it in open() and draws it in show().
+pub struct Dialog {
+    pub part: Part,
+    pub targets: Vec<PathBuf>, // what it is about
+    pub text: String,          // the text field, when it has one
+    pub error: String,         // shown in red in the dialog
+    pub fresh: bool,           // true until the text field got the focus
+}
+
+pub struct App {
+    pub dir: PathBuf,
+    pub entries: Vec<Entry>,       // what the list shows, sorted and filtered
+    pub selected: Vec<PathBuf>,    // the marked entries
+    pub anchor: Option<usize>,     // where a Shift selection starts
+    pub cursor: Option<usize>,     // the entry that the arrow keys go on from
+    pub scroll: bool,              // the cursor has to be brought into view
+    pub icon_view: bool,
+    pub columns: usize,            // entries side by side, and how many fit in the window
+    pub page: usize,
+    pub sort: Sort,
+    pub descending: bool,
+    pub show_hidden: bool,
+    pub filter: String,
+    pub status: String,            // the message in the bottom line
+    pub dialog: Option<Dialog>,
+    pub clipboard: Vec<PathBuf>,   // copied or cut entries
+    pub clipboard_cut: bool,       // true: paste moves them
+    back: Vec<PathBuf>,
+    forward: Vec<PathBuf>,
+}
+
+impl App {
+    fn new(dir: PathBuf) -> Self {
+        let mut app = App { dir, entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(),
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, back: vec![], forward: vec![] };
+        app.reload();
+        app
+    }
+
+    /// Reads the folder again. Call it after every change on the disk. Entries that are gone are no longer selected.
+    pub fn reload(&mut self) {
+        let filter = self.filter.to_lowercase();
+        self.entries = match std::fs::read_dir(&self.dir) {
+            Ok(items) => items.flatten().filter_map(|i| list::entry(&i.path())).filter(|e| (self.show_hidden || !e.name.starts_with('.')) && e.name.to_lowercase().contains(&filter)).collect(),
+            Err(e) => {
+                self.status = format!("Cannot read {}: {e}", self.dir.display());
+                vec![]
+            }
+        };
+        let (sort, down) = (self.sort, self.descending);
+        self.entries.sort_by(|a, b| {
+            let order = match sort {
+                Sort::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+                Sort::Size => a.size.cmp(&b.size),
+                Sort::Modified => a.modified.cmp(&b.modified),
+            };
+            b.is_dir.cmp(&a.is_dir).then(if down { order.reverse() } else { order })
+        });
+        self.selected.retain(|p| p.symlink_metadata().is_ok());
+        // The numbers belong to the old list: follow the selected entry, or stay near the same place.
+        let last = self.entries.len().checked_sub(1);
+        self.cursor = match &self.selected[..] {
+            [one] => self.entries.iter().position(|e| e.path == *one),
+            _ => self.cursor.and_then(|i| last.map(|l| i.min(l))),
+        };
+        self.anchor = self.cursor;
+    }
+
+    /// Marks one entry, such as a new or renamed one. Call it after reload().
+    pub fn select(&mut self, path: &Path) {
+        self.selected = vec![path.to_path_buf()];
+        self.anchor = self.entries.iter().position(|e| e.path == path);
+        self.cursor = self.anchor;
+        self.scroll = true;
+    }
+
+    pub fn go(&mut self, dir: PathBuf) {
+        let old = std::mem::replace(&mut self.dir, dir);
+        self.back.push(old);
+        self.forward.clear();
+        self.arrived();
+    }
+
+    fn arrived(&mut self) {
+        self.selected.clear();
+        self.anchor = None;
+        self.cursor = None;
+        self.filter.clear();
+        self.status.clear();
+        self.reload();
+    }
+
+    fn step(&mut self, backwards: bool) {
+        let from = if backwards { self.back.pop() } else { self.forward.pop() };
+        if let Some(dir) = from {
+            let old = std::mem::replace(&mut self.dir, dir);
+            if backwards { self.forward.push(old) } else { self.back.push(old) }
+            self.arrived();
+        }
+    }
+
+    fn up(&mut self) {
+        if let Some(parent) = self.dir.parent().map(Path::to_path_buf) {
+            let from = self.dir.clone();
+            self.go(parent);
+            self.select(&from);
+        }
+    }
+
+    pub fn open_entry(&mut self, path: PathBuf) {
+        if path.is_dir() {
+            self.go(path);
+        } else if let Err(e) = open::that_detached(&path) {
+            self.status = format!("Cannot open {}: {e}", path.display());
+        }
+    }
+
+    fn keys(&mut self, ctx: &egui::Context) {
+        if self.dialog.is_some() || ctx.wants_keyboard_input() {
+            return;
+        }
+        for part in Part::ALL {
+            if let Some((modifiers, key)) = part.key() && ctx.input_mut(|i| i.consume_key(modifiers, key)) {
+                part.open(self);
+                return;
+            }
+        }
+        // egui reports Ctrl+C, X and V as events, and Ctrl+V only when the system clipboard has text: the paths go there.
+        let events = ctx.input(|i| i.events.clone());
+        for event in events {
+            match event {
+                egui::Event::Copy | egui::Event::Cut if !self.selected.is_empty() => {
+                    if event == egui::Event::Cut { Part::Cut.open(self) } else { Part::Copy.open(self) }
+                    ctx.copy_text(self.selected.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\n"));
+                }
+                egui::Event::Paste(_) => Part::Paste.open(self),
+                _ => {}
+            }
+        }
+        let pressed = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
+        if pressed(Modifiers::CTRL | Modifiers::SHIFT, Key::A) { self.invert_selection(); }
+        if pressed(Modifiers::CTRL, Key::A) { self.select_all(); }
+        if pressed(Modifiers::CTRL, Key::H) { self.show_hidden = !self.show_hidden; self.reload(); }
+        if pressed(Modifiers::CTRL, Key::Q) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
+        if pressed(Modifiers::ALT, Key::ArrowUp) { self.up(); }
+        if pressed(Modifiers::ALT, Key::Home) { self.go(home()); }
+        if pressed(Modifiers::ALT, Key::ArrowLeft) { self.step(true); }
+        if pressed(Modifiers::ALT, Key::ArrowRight) { self.step(false); }
+        if pressed(Modifiers::CTRL, Key::Num1) { self.icon_view = true; self.scroll = true; }
+        if pressed(Modifiers::CTRL, Key::Num2) { self.icon_view = false; self.scroll = true; }
+        if pressed(Modifiers::NONE, Key::Backspace) { self.up(); }
+        if pressed(Modifiers::NONE, Key::F5) { self.reload(); }
+        if pressed(Modifiers::NONE, Key::Escape) { self.selected.clear(); }
+        if pressed(Modifiers::NONE, Key::Enter) && let [one] = &self.selected[..] { self.open_entry(one.clone()); }
+        self.move_keys(ctx);
+    }
+
+    pub fn select_all(&mut self) {
+        self.selected = self.entries.iter().map(|e| e.path.clone()).collect();
+    }
+
+    pub fn invert_selection(&mut self) {
+        self.selected = self.entries.iter().map(|e| e.path.clone()).filter(|p| !self.selected.contains(p)).collect();
+    }
+
+    fn places(&mut self, ui: &mut egui::Ui) {
+        let home = home();
+        let mut places = vec![("Home", home.clone())];
+        places.extend(["Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos"].map(|n| (n, home.join(n))).into_iter().filter(|p| p.1.is_dir()));
+        places.push(("Computer", "/".into()));
+        ui.add_space(8.0);
+        ui.label(RichText::new("PLACES").small().weak());
+        ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+            for (name, path) in places {
+                if ui.selectable_label(self.dir == path, name).clicked() { self.go(path); }
+            }
+        });
+    }
+}
+
+impl eframe::App for App {
+    fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        self.keys(ctx);
+        egui::TopBottomPanel::top("menu").show(ctx, |ui| self.menu_bar(ui));
+        egui::TopBottomPanel::top("address").frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(6.0)).show(ctx, |ui| self.address_bar(ui));
+        egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(format!("{} item{}, {} selected", self.entries.len(), if self.entries.len() == 1 { "" } else { "s" }, self.selected.len()));
+                ui.separator();
+                ui.label(&self.status);
+            });
+        });
+        egui::SidePanel::left("places").default_width(150.0).show(ctx, |ui| self.places(ui));
+        egui::CentralPanel::default().show(ctx, |ui| if self.icon_view { self.icons(ui) } else { self.list(ui) });
+        if let Some(part) = self.dialog.as_ref().map(|d| d.part) { part.show(self, ctx); }
+    }
+}
+
+pub fn home() -> PathBuf {
+    std::env::var_os("HOME").map(PathBuf::from).unwrap_or("/".into())
+}
+
+fn main() -> eframe::Result {
+    let dir = std::env::args_os().nth(1).or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or("/".into());
+    let dir = dir.canonicalize().unwrap_or("/".into());
+    let options = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([960.0, 620.0]).with_min_inner_size([640.0, 400.0]), ..Default::default() };
+    eframe::run_native("Files", options, Box::new(|cc| {
+        cc.egui_ctx.set_theme(egui::Theme::Dark);
+        cc.egui_ctx.all_styles_mut(|s| { s.spacing.item_spacing = [6.0, 4.0].into(); s.spacing.button_padding = [9.0, 4.0].into(); s.interaction.selectable_labels = false; });
+        Ok(Box::new(App::new(dir)))
+    }))
+}

@@ -1,0 +1,43 @@
+//! The icon view: the entries as a grid of big icons with their names below.
+use crate::{App, list};
+use eframe::egui::{self, Align, FontId, Rect, Sense, pos2, text::LayoutJob, vec2};
+
+const CELL: egui::Vec2 = vec2(116.0, 104.0);
+
+impl App {
+    pub fn icons(&mut self, ui: &mut egui::Ui) {
+        let entries = self.entries.clone();
+        let mut opened = None;
+        self.empty_space(ui);
+        let area = ui.available_size();
+        self.columns = ((area.x - 12.0) / CELL.x).max(1.0) as usize;
+        self.page = (area.y / CELL.y).max(1.0) as usize * self.columns;
+        let columns = self.columns;
+        egui::ScrollArea::vertical().auto_shrink(false).show_viewport(ui, |ui, seen| {
+            let start = ui.min_rect().min;
+            ui.set_height(entries.len().div_ceil(columns) as f32 * CELL.y);
+            let place = |i: usize| Rect::from_min_size(start + vec2((i % columns) as f32 * CELL.x, (i / columns) as f32 * CELL.y), CELL);
+            if self.scroll && let Some(i) = self.cursor { ui.scroll_to_rect(place(i), None); }
+            let (first, last) = ((seen.min.y / CELL.y) as usize * columns, ((seen.max.y / CELL.y) as usize + 1) * columns);
+            for i in first..last.min(entries.len()) {
+                let e = &entries[i];
+                let rect = place(i).shrink(3.0);
+                let r = ui.interact(rect, ui.id().with(&e.path), Sense::click());
+                let (marked, visuals) = (self.selected.contains(&e.path), ui.visuals());
+                if marked { ui.painter().rect_filled(rect, 5.0, visuals.selection.bg_fill); }
+                else if r.hovered() { ui.painter().rect_filled(rect, 5.0, visuals.widgets.hovered.weak_bg_fill); }
+                list::draw_icon(ui, Rect::from_center_size(pos2(rect.center().x, rect.top() + 32.0), vec2(54.0, 48.0)), e.is_dir);
+                let color = if marked { visuals.strong_text_color() } else { visuals.text_color() };
+                let mut job = LayoutJob::simple(e.name.clone(), FontId::proportional(13.0), color, rect.width() - 8.0);
+                (job.halign, job.wrap.max_rows, job.wrap.break_anywhere) = (Align::Center, 2, !e.name.contains(' '));
+                let name = ui.painter().layout_job(job);
+                let short = name.elided;
+                ui.painter().galley(pos2(rect.center().x, rect.top() + 62.0), name, color);
+                self.clicks(&r, i, &mut opened);
+                if short { r.on_hover_text(&e.name); }
+            }
+        });
+        self.scroll = false;
+        if let Some(path) = opened { self.open_entry(path); }
+    }
+}

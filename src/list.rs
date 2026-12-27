@@ -1,0 +1,122 @@
+//! The file list with its columns; selecting with clicks and keys, for the icon view too. The right-click menus are in menu.rs.
+use crate::{App, Entry, Sort};
+use eframe::egui::{self, Color32, Key, RichText, Sense, vec2};
+use egui_extras::{Column, TableBuilder};
+use std::path::{Path, PathBuf};
+
+pub fn entry(path: &Path) -> Option<Entry> {
+    let info = path.metadata().or_else(|_| path.symlink_metadata()).ok()?;
+    let modified = info.modified().map(|t| chrono::DateTime::<chrono::Local>::from(t).format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
+    Some(Entry { name: path.file_name()?.to_string_lossy().into_owned(), path: path.to_path_buf(), is_dir: info.is_dir(), size: if info.is_dir() { 0 } else { info.len() }, modified })
+}
+
+/// 1536 -> "1.5 KB"
+pub fn human_size(bytes: u64) -> String {
+    let (mut size, mut unit) = (bytes as f64, 0);
+    while size >= 1024.0 && unit < 4 { size /= 1024.0; unit += 1; }
+    if unit == 0 { format!("{bytes} B") } else { format!("{size:.1} {}", ["", "KB", "MB", "GB", "TB"][unit]) }
+}
+
+fn icon(ui: &mut egui::Ui, is_dir: bool) {
+    let (r, _) = ui.allocate_exact_size(vec2(18.0, 16.0), Sense::hover());
+    draw_icon(ui, r, is_dir);
+}
+
+/// A folder or a sheet of paper in the middle of `place`, which is 18 x 16 or a multiple of it.
+pub fn draw_icon(ui: &egui::Ui, place: egui::Rect, is_dir: bool) {
+    let k = place.width() / 18.0;
+    let r = egui::Rect::from_center_size(place.center(), k * if is_dir { vec2(16.0, 11.0) } else { vec2(10.0, 13.0) });
+    let color = if is_dir { Color32::from_rgb(92, 155, 224) } else { Color32::from_gray(150) };
+    ui.painter().rect_filled(r, 1.0 + k, color);
+    if is_dir { ui.painter().rect_filled(egui::Rect::from_min_size(r.min - k * vec2(0.0, 2.0), k * vec2(7.0, 4.0)), k, color); }
+}
+
+impl App {
+    pub fn list(&mut self, ui: &mut egui::Ui) {
+        let entries = self.entries.clone();
+        let (mut opened, mut sort) = (None, None);
+        self.empty_space(ui);
+        (self.columns, self.page) = (1, ((ui.available_height() - 30.0) / 30.0).max(1.0) as usize);
+        let mut table = TableBuilder::new(ui);
+        if self.scroll && let Some(i) = self.cursor { table = table.scroll_to_row(i, None); }
+        self.scroll = false;
+        table.striped(true).sense(Sense::click()).auto_shrink(false).cell_layout(egui::Layout::left_to_right(egui::Align::Center))
+            .column(Column::remainder().at_least(180.0).clip(true)).column(Column::exact(90.0)).column(Column::exact(140.0))
+            .header(26.0, |mut header| {
+                for (title, by) in [("Name", Sort::Name), ("Size", Sort::Size), ("Modified", Sort::Modified)] {
+                    header.col(|ui| {
+                        let mark = if self.sort != by { "" } else if self.descending { "  v" } else { "  ^" };
+                        if ui.add(egui::Button::new(RichText::new(format!("{title}{mark}")).strong()).frame(false)).clicked() { sort = Some(by); }
+                    });
+                }
+            })
+            .body(|body| body.rows(26.0, entries.len(), |mut row| {
+                let i = row.index();
+                let e = &entries[i];
+                row.set_selected(self.selected.contains(&e.path));
+                row.col(|ui| { icon(ui, e.is_dir); ui.label(&e.name); });
+                row.col(|ui| { ui.label(if e.is_dir { String::new() } else { human_size(e.size) }); });
+                row.col(|ui| { ui.label(&e.modified); });
+                self.clicks(&row.response(), i, &mut opened);
+            }));
+        if let Some(by) = sort {
+            self.descending = self.sort == by && !self.descending;
+            self.sort = by;
+            self.reload();
+        }
+        if let Some(path) = opened { self.open_entry(path); }
+    }
+
+    /// The clicks that miss the entries. Call it before the entries are drawn.
+    pub fn empty_space(&mut self, ui: &mut egui::Ui) {
+        let space = ui.interact(ui.available_rect_before_wrap(), ui.id().with("space"), Sense::click());
+        if space.clicked() || space.secondary_clicked() { self.selected.clear(); }
+        space.context_menu(|ui| self.folder_menu(ui));
+    }
+
+    /// The clicks on entry i. `opened` gets its path when it is to be opened.
+    pub fn clicks(&mut self, r: &egui::Response, i: usize, opened: &mut Option<PathBuf>) {
+        let path = self.entries[i].path.clone();
+        if r.clicked() { self.mark(i, r.ctx.input(|i| i.modifiers)); }
+        if r.secondary_clicked() && !self.selected.contains(&path) { self.mark(i, Default::default()); }
+        if r.double_clicked() { *opened = Some(path.clone()); }
+        r.context_menu(|ui| {
+            if self.entry_menu(ui) { *opened = Some(path); }
+        });
+    }
+
+    /// The arrow keys, Home, End, Page Up and Page Down; with Shift they extend the selection.
+    pub fn move_keys(&mut self, ctx: &egui::Context) {
+        let Some(last) = self.entries.len().checked_sub(1) else { return };
+        let (columns, page) = (self.columns, self.page);
+        let mut moves = vec![(Key::ArrowUp, columns, false), (Key::ArrowDown, columns, true), (Key::Home, last, false), (Key::End, last, true), (Key::PageUp, page, false), (Key::PageDown, page, true)];
+        if self.icon_view { moves.extend([(Key::ArrowLeft, 1, false), (Key::ArrowRight, 1, true)]); }
+        let shift = ctx.input(|i| i.modifiers.shift);
+        for (key, by, down) in moves {
+            if !ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key)) { continue; }
+            let to = match self.cursor {
+                None => if key == Key::End { last } else { 0 },
+                // Up in the first row and Down in the last one stay in their column.
+                Some(i) if by == columns && columns > 1 && (if down { i / columns == last / columns } else { i < columns }) => i,
+                Some(i) => if down { (i + by).min(last) } else { i.saturating_sub(by) },
+            };
+            self.mark(to, if shift { egui::Modifiers::SHIFT } else { egui::Modifiers::NONE });
+            self.scroll = true;
+        }
+    }
+
+    fn mark(&mut self, i: usize, keys: egui::Modifiers) {
+        let path = self.entries[i].path.clone();
+        self.cursor = Some(i);
+        if keys.shift {
+            let from = *self.anchor.get_or_insert(i);
+            let from = from.min(self.entries.len() - 1);
+            self.selected = self.entries[from.min(i)..=from.max(i)].iter().map(|e| e.path.clone()).collect();
+            return;
+        }
+        self.anchor = Some(i);
+        if !keys.command { self.selected = vec![path]; }
+        else if self.selected.contains(&path) { self.selected.retain(|p| *p != path); }
+        else { self.selected.push(path); }
+    }
+}
