@@ -1,5 +1,5 @@
 //! A file manager. Usage: rivet-fm [FOLDER]; rivet-fm --type FILE tells its type and the programs for it, the default first
-//! main.rs: state, keys and window. menu.rs: menus and address bar. address.rs: typing an address. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. trash_view.rs: the trash. jobs.rs: copying in the background. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
+//! main.rs: state, keys and window. menu.rs: menus and address bar. address.rs: typing an address. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. sweep.rs: selecting with a box. trash_view.rs: the trash. jobs.rs: copying in the background. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
 mod address;
 mod details;
 mod drag;
@@ -16,6 +16,7 @@ mod search;
 mod contents;
 mod documents;
 mod split;
+mod sweep;
 mod tabs;
 mod trash_view;
 mod undo;
@@ -90,6 +91,7 @@ pub struct App {
     other_area: Option<egui::Rect>, // where the other one is
     drag: Option<drag::Drag>,      // see drag.rs
     dropped: Option<drag::Dropped>,
+    sweep: Option<sweep::Sweep>,   // the box that is being drawn, see sweep.rs
     mouse: Option<drag::Mouse>,
     watch: std::sync::Arc<watch::Watch>,
     pub jobs: Vec<jobs::Job>,      // copying and moving that goes on
@@ -110,7 +112,7 @@ pub struct App {
 impl App {
     fn new(dir: PathBuf, ctx: &egui::Context) -> Self {
         let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), typed: None, search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), many: None, drives: Default::default(), bookmarks: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, sweep: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), many: None, drives: Default::default(), bookmarks: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
         app.reload();
         app
     }
@@ -332,7 +334,8 @@ impl eframe::App for App {
         self.follow_side_jobs(ctx);
         if self.watch.changed() { self.reload(); }
         self.follow_drag(ctx);
-        if self.drag.is_none() && self.dropped.is_none() && !self.closing {
+        self.follow_sweep(ctx);
+        if self.drag.is_none() && self.dropped.is_none() && self.sweep.is_none() && !self.closing {
             self.choose_pane(ctx);
             self.keys(ctx);
         }

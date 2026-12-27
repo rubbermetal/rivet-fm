@@ -54,6 +54,7 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 | Ctrl+Tab, Ctrl+Shift+Tab (or Ctrl+Page Down, Page Up) | next tab, previous tab |
 | Middle click | on a folder: open it in a tab; on a tab: close it |
 | F3, Tab | split view, go to the other pane (F3 again closes the one not in use) |
+| Drag from beside the names | selects with a box; with Shift: adds, with Ctrl: changes |
 | Drag | onto a folder, a tab, the other pane, a place or a step of the address: asks to move or copy; Shift moves, Ctrl copies. Also into another window of Rivet, a browser's upload area or any other program that takes files, and from there |
 | F11 | details of what is selected, under the list or beside the icons |
 | F12 | previews of pictures (png, jpg, gif, webp, bmp, ico, tiff, svg) |
@@ -74,7 +75,7 @@ Drives, in the left column, shows the mounted drives with how full they are, and
 
 ## Source
 
-`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `address.rs` typing an address · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs`, `contents.rs`, `documents.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo · `jobs.rs` copying in the background · `bookmarks.rs` bookmarks · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
+`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `address.rs` typing an address · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs`, `contents.rs`, `documents.rs` search · `tabs.rs` tabs · `split.rs` split view · `sweep.rs` selecting with a box · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo · `jobs.rs` copying in the background · `bookmarks.rs` bookmarks · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
 
 ## Test
 

@@ -1,8 +1,10 @@
 //! The file list with its columns; selecting with clicks and keys, for the icon view too. The right-click menus are in menu.rs.
 use crate::{App, Entry, Sort};
-use eframe::egui::{self, Color32, Key, RichText, Sense, vec2};
+use eframe::egui::{self, Color32, Key, Rect, RichText, Sense, vec2};
 use egui_extras::{Column, TableBuilder};
 use std::path::{Path, PathBuf};
+
+const ROW: f32 = 30.0; // from one row to the next
 
 pub fn entry(path: &Path) -> Option<Entry> {
     let info = path.metadata().or_else(|_| path.symlink_metadata()).ok()?;
@@ -36,7 +38,11 @@ impl App {
         let width = ui.available_width();
         let (size, modified) = if width < 480.0 { (72.0, 116.0) } else { (90.0, 140.0) };
         let dated = width >= 350.0;
-        let mut table = TableBuilder::new(ui);
+        let mut area = ui.available_rect_before_wrap();
+        area.min.y += ROW; // the header
+        self.sweep_scroll(ui, area);
+        let mut origin = area.min;
+        let mut table = TableBuilder::new(ui).drag_to_scroll(false);
         if self.scroll && let Some(i) = self.cursor { table = table.scroll_to_row(i, None); }
         self.scroll = false;
         table.striped(true).sense(Sense::click_and_drag()).auto_shrink(false).cell_layout(egui::Layout::left_to_right(egui::Align::Center))
@@ -53,17 +59,21 @@ impl App {
                 let i = row.index();
                 let e = &entries[i];
                 row.set_selected(self.selected.contains(&e.path));
+                let mut name = Rect::NOTHING;
                 row.col(|ui| {
+                    origin.y = ui.max_rect().top() - i as f32 * ROW;
                     let (r, _) = ui.allocate_exact_size(vec2(24.0, 22.0), Sense::hover());
                     self.draw_entry(ui, r, egui::Rect::from_center_size(r.center(), vec2(18.0, 16.0)), &e.path, &e.name, e.is_dir);
-                    ui.label(&e.name);
+                    name = r.union(ui.label(&e.name).rect);
                     if let Some(place) = self.found_in(e).filter(|p| !p.is_empty()) { ui.label(RichText::new(place).weak()); }
                     if let Some(hit) = &e.hit { ui.add_space(8.0); ui.add(egui::Label::new(RichText::new(hit).size(12.0).weak()).truncate()); }
                 });
                 row.col(|ui| { ui.label(if e.is_dir { String::new() } else { human_size(e.size) }); });
                 if dated { row.col(|ui| { ui.label(&e.modified); }); }
-                self.clicks(&row.response(), i, &mut opened);
+                self.clicks(&row.response(), i, name, &mut opened);
             }));
+        let count = entries.len();
+        self.sweep_over(ui, area, origin, |b| (((b.top() + 4.0) / ROW).max(0.0) as usize..count).take_while(|i| *i as f32 * ROW <= b.bottom()).collect());
         if let Some(by) = sort {
             self.descending = self.sort == by && !self.descending;
             self.sort = by;
@@ -74,19 +84,22 @@ impl App {
 
     /// The clicks that miss the entries. Call it before the entries are drawn.
     pub fn empty_space(&mut self, ui: &mut egui::Ui) {
-        let space = ui.interact(ui.available_rect_before_wrap(), ui.id().with("space"), Sense::click());
+        let space = ui.interact(ui.available_rect_before_wrap(), ui.id().with("space"), Sense::click_and_drag());
         if space.clicked() || space.secondary_clicked() { self.selected.clear(); }
+        if space.drag_started_by(egui::PointerButton::Primary) { self.start_sweep(ui.ctx()); }
         space.context_menu(|ui| self.folder_menu(ui));
     }
 
-    /// The clicks on entry i. `opened` gets its path when it is to be opened.
-    pub fn clicks(&mut self, r: &egui::Response, i: usize, opened: &mut Option<PathBuf>) {
+    /// The clicks on entry i. `opened` gets its path when it is to be opened. A drag from `name`, the icon and the name, takes the entry along;
+    /// from beside it, it draws a box, unless the entry is selected.
+    pub fn clicks(&mut self, r: &egui::Response, i: usize, name: Rect, opened: &mut Option<PathBuf>) {
         // A menu can change the folder or the tab while the old list is still being drawn.
         let Some((path, is_dir)) = self.entries.get(i).map(|e| (e.path.clone(), e.is_dir)) else { return };
         if is_dir { self.drop_here(r.interact_rect, &path); }
         if r.drag_started_by(egui::PointerButton::Primary) {
-            if !self.selected.contains(&path) { self.mark(i, Default::default()); }
-            self.start_drag(&r.ctx);
+            let (marked, on_name) = (self.selected.contains(&path), r.ctx.input(|i| i.pointer.press_origin()).is_some_and(|p| name.contains(p)));
+            if !marked && on_name { self.mark(i, Default::default()); }
+            if marked || on_name { self.start_drag(&r.ctx); } else { self.start_sweep(&r.ctx); }
         }
         if r.clicked() { self.mark(i, r.ctx.input(|i| i.modifiers)); }
         if r.secondary_clicked() { self.fitting = None; }

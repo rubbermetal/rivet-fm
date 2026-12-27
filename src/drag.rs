@@ -77,7 +77,7 @@ impl App {
     }
 
     /// Whether a hint may show up under the mouse: not over the menu that asks to move or copy.
-    pub fn can_hint(&self) -> bool { self.drag.is_none() && self.dropped.is_none() }
+    pub fn can_hint(&self) -> bool { self.drag.is_none() && self.dropped.is_none() && self.sweep.is_none() }
 
     /// `rect` stands for the folder `dir`: what is let go there goes into it.
     pub fn drop_here(&mut self, rect: Rect, dir: &Path) {
