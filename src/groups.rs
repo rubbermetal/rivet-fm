@@ -216,7 +216,7 @@ mod tests {
     use super::*;
 
     fn entry(name: &str, is_dir: bool, size: u64, modified: &str) -> Entry {
-        Entry { path: name.into(), name: name.into(), is_dir, size, modified: modified.into(), created: String::new(), uid: 0, mode: 0o644, from: None, hit: None }
+        Entry { path: name.into(), name: name.into(), is_dir, size, modified: modified.into(), created: String::new(), uid: 0, mode: 0o644, link: None, from: None, hit: None }
     }
 
     #[test]

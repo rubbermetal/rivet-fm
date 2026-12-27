@@ -157,10 +157,11 @@ pub fn draw(ui: &Ui, place: Rect, picture: &Picture) {
 
 impl App {
     /// The preview of an entry, else its icon.
-    pub fn draw_entry(&mut self, ui: &Ui, place: Rect, icon: Rect, path: &Path, name: &str, is_dir: bool) {
-        match if is_dir { None } else { self.previews.get(path, name) } {
+    pub fn draw_entry(&mut self, ui: &Ui, place: Rect, icon: Rect, e: &crate::Entry) {
+        match if e.is_dir { None } else { self.previews.get(&e.path, &e.name) } {
             Some(p) => draw(ui, place, &p),
-            None => crate::list::draw_icon(ui, icon, is_dir),
+            None => crate::list::draw_icon(ui, icon, e.is_dir),
         }
+        if let Some(whole) = e.link { crate::list::draw_link(ui, icon, whole); }
     }
 }

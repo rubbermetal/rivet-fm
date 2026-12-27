@@ -29,6 +29,14 @@ pub fn bring(app: &mut App, sources: &[PathBuf], dir: &Path, cut: bool) {
     app.jobs.push(Job::start(count(tasks.len()), dir, if cut { Kind::Move } else { Kind::Copy }, None, move |progress| transfer(tasks, cut, progress)));
 }
 
+/// A second one beside each selected entry.
+pub fn duplicate(app: &mut App) {
+    let tasks: Vec<Task> = app.selected.iter().map(|s| Task { source: s.clone(), to: s.clone(), back: false, info: None }).collect();
+    let what = match &tasks[..] { [one] => file_name(&one.source), all => count(all.len()) };
+    let dir = tasks[0].dir().to_path_buf();
+    app.jobs.push(Job::start(what, &dir, Kind::Duplicate, None, move |progress| transfer(tasks, false, progress)));
+}
+
 /// One entry and where it goes.
 pub struct Task {
     pub source: PathBuf,

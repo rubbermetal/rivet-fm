@@ -46,6 +46,7 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 | Ctrl+N, Ctrl+Shift+N | new file, new folder |
 | F2, Del, Alt+Enter | rename, move to the trash, properties; several entries get one name with a number: `Holiday 01.jpg` |
 | Ctrl+C, Ctrl+X, Ctrl+V | copy, cut, paste (never overwrites: `a (2).txt`) |
+| Ctrl+Shift+D | duplicate: a copy beside it |
 | Ctrl+Z | undo the last move, rename, delete or change of permissions, then the one before it, until the program closes |
 | Ctrl+A, Ctrl+Shift+A | select all, invert |
 | Ctrl+L, Alt+D, a click in the address bar | type an address: `/etc`, `~/Pictures`, `../Docs`, or paste a path or `file://` link; Tab fills in, the arrows choose. The address of a file shows it in its folder |
@@ -70,6 +71,8 @@ A file opens in the default program for its type (`~/.config/mimeapps.list`), el
 View > Columns, or a right click on the head of the list, chooses the columns: size, type, modified, created, owner, permissions; a click on one sorts by it. A narrow pane leaves out those that do not fit. View > Group By puts headings between the entries: type, date, size or first letter, in both views. They and the folder tree are kept in `~/.config/rivet-fm/view.json`.
 
 Copying and moving go on in the background, with the progress and a Cancel button above the bottom line. An entry that is stopped halfway is taken away again; a moved one leaves its old place only when all of it has arrived.
+
+Create Link, in the menu of an entry, makes a symbolic link beside it; dragging offers Link Here (Ctrl+Shift). The link holds the whole path, so it can be moved anywhere. Links have a small arrow on their icon, a red one when they lead nowhere.
 
 Trash, in the left column, shows what was deleted, from where and when, on every drive. Restore puts it back, under a new name when the old one is taken; Delete For Good and Empty Trash ask first.
 

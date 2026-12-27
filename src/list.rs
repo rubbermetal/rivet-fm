@@ -10,7 +10,7 @@ const ROW: f32 = 30.0; // from one row to the next
 pub fn entry(path: &Path) -> Option<Entry> {
     let info = path.metadata().or_else(|_| path.symlink_metadata()).ok()?;
     let time = |t: std::io::Result<std::time::SystemTime>| t.map(|t| chrono::DateTime::<chrono::Local>::from(t).format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
-    Some(Entry { name: path.file_name()?.to_string_lossy().into_owned(), path: path.to_path_buf(), is_dir: info.is_dir(), size: if info.is_dir() { 0 } else { info.len() }, modified: time(info.modified()), created: time(info.created()), uid: info.uid(), mode: info.mode(), from: None, hit: None })
+    Some(Entry { name: path.file_name()?.to_string_lossy().into_owned(), path: path.to_path_buf(), is_dir: info.is_dir(), size: if info.is_dir() { 0 } else { info.len() }, modified: time(info.modified()), created: time(info.created()), uid: info.uid(), mode: info.mode(), link: path.is_symlink().then(|| path.exists()), from: None, hit: None })
 }
 
 /// 1536 -> "1.5 KB"
@@ -27,6 +27,16 @@ pub fn draw_icon(ui: &egui::Ui, place: egui::Rect, is_dir: bool) {
     let color = if is_dir { Color32::from_rgb(92, 155, 224) } else { Color32::from_gray(150) };
     ui.painter().rect_filled(r, 1.0 + k, color);
     if is_dir { ui.painter().rect_filled(egui::Rect::from_min_size(r.min - k * vec2(0.0, 2.0), k * vec2(7.0, 4.0)), k, color); }
+}
+
+/// The sign of a link, in the lower left corner of `icon`; red when it leads nowhere.
+pub fn draw_link(ui: &egui::Ui, icon: Rect, whole: bool) {
+    let side = (icon.height() * 0.3).max(9.0);
+    let r = Rect::from_min_size(icon.left_bottom() - vec2(1.0, side - 1.0), vec2(side, side));
+    ui.painter().rect_filled(r, 2.0, if whole { Color32::from_gray(235) } else { Color32::from_rgb(235, 110, 110) });
+    let at = |x: f32, y: f32| r.min + side * vec2(x, y);
+    let stroke = egui::Stroke::new((side * 0.12).max(1.2), Color32::from_gray(25));
+    for (a, b) in [((0.25, 0.75), (0.72, 0.28)), ((0.36, 0.26), (0.74, 0.26)), ((0.74, 0.26), (0.74, 0.64))] { ui.painter().line_segment([at(a.0, a.1), at(b.0, b.1)], stroke); }
 }
 
 impl App {
@@ -84,7 +94,7 @@ impl App {
                 row.col(|ui| {
                     origin.y = ui.max_rect().top() - n as f32 * ROW;
                     let (r, _) = ui.allocate_exact_size(vec2(24.0, 22.0), Sense::hover());
-                    self.draw_entry(ui, r, egui::Rect::from_center_size(r.center(), vec2(18.0, 16.0)), &e.path, &e.name, e.is_dir);
+                    self.draw_entry(ui, r, egui::Rect::from_center_size(r.center(), vec2(18.0, 16.0)), e);
                     name = r.union(ui.label(&e.name).rect);
                     if let Some(place) = self.found_in(e).filter(|p| !p.is_empty()) { ui.label(RichText::new(place).weak()); }
                     if let Some(hit) = &e.hit { ui.add_space(8.0); ui.add(egui::Label::new(RichText::new(hit).size(12.0).weak()).truncate()); }

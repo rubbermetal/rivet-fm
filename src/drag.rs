@@ -1,6 +1,6 @@
 //! Dragging entries: onto a folder, a pane, a tab, a place or a step of the address, and from other programs into the window. drag_out.rs is for the way out.
 //! Whatever can take them calls drop_here() while it is drawn; the last one under the mouse wins, so a folder wins from its pane.
-use crate::{App, drag_out::{self, Out}, menu::item, parts::transfer};
+use crate::{App, drag_out::{self, Out}, menu::item, parts::{link, transfer}};
 use eframe::egui::{self, Align2, Context, CursorIcon, FontId, Id, Key, LayerId, Modifiers, Order, Pos2, Rect, Stroke, StrokeKind, vec2};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::path::{Path, PathBuf};
@@ -16,6 +16,8 @@ pub struct Drag {
     over: Option<(PathBuf, Rect)>, // the folder that would get it now
     out: Option<Arc<Out>>, // follows it outside the window
 }
+
+enum Way { Move, Copy, Link }
 
 /// What was let go over a folder and waits for the choice in the menu.
 pub struct Dropped {
@@ -112,32 +114,38 @@ impl App {
         let Some(d) = self.drag.take() else { return };
         let Some((dir, _)) = d.over else { return };
         // The keys are known only when this window had them all along.
-        if !d.outside && keys.shift { transfer::bring(self, &d.paths, &dir, true) }
-        else if !d.outside && keys.command { transfer::bring(self, &d.paths, &dir, false) }
+        if !d.outside && keys.shift && keys.command { self.bring(Way::Link, &d.paths, &dir) }
+        else if !d.outside && keys.shift { self.bring(Way::Move, &d.paths, &dir) }
+        else if !d.outside && keys.command { self.bring(Way::Copy, &d.paths, &dir) }
         else { self.dropped = Some(Dropped { paths: d.paths, dir, at: d.at.unwrap_or(ctx.content_rect().center()), fresh: true }); }
         ctx.request_repaint();
     }
 
-    /// Move or copy? Asked where it was let go.
+    /// Move, copy or link? Asked where it was let go.
     fn drop_menu(&mut self, ctx: &Context) {
         let Some(d) = &mut self.dropped else { return };
         let fresh = std::mem::take(&mut d.fresh);
         let name = d.dir.file_name().map_or("/".into(), |n| n.to_string_lossy().into_owned());
-        let mut choice = None;
+        let mut choice: Option<Option<Way>> = None;
         let r = egui::Area::new(Id::new("drop menu")).order(Order::Foreground).fixed_pos(d.at).constrain(true).show(ctx, |ui| {
             egui::Frame::menu(ui.style()).show(ui, |ui| ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
                 ui.set_width(180.0);
                 ui.style_mut().visuals.widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
                 ui.add(egui::Label::new(egui::RichText::new(format!("Into {name}")).weak()).truncate());
                 ui.separator();
-                if item(ui, true, "Move Here", "Shift") { choice = Some(Some(true)); }
-                if item(ui, true, "Copy Here", "Ctrl") { choice = Some(Some(false)); }
+                if item(ui, true, "Move Here", "Shift") { choice = Some(Some(Way::Move)); }
+                if item(ui, true, "Copy Here", "Ctrl") { choice = Some(Some(Way::Copy)); }
+                if item(ui, true, "Link Here", "Ctrl+Shift") { choice = Some(Some(Way::Link)); }
                 ui.separator();
                 if item(ui, true, "Cancel", "Esc") { choice = Some(None); }
             }));
         }).response;
         let away = !fresh && ctx.input(|i| i.pointer.any_pressed() && i.pointer.interact_pos().is_some_and(|p| !r.rect.contains(p)));
         if away || ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) { choice = Some(None); }
-        if let Some(choice) = choice && let Some(d) = self.dropped.take() && let Some(cut) = choice { transfer::bring(self, &d.paths, &d.dir, cut); }
+        if let Some(choice) = choice && let Some(d) = self.dropped.take() && let Some(way) = choice { self.bring(way, &d.paths, &d.dir); }
+    }
+
+    fn bring(&mut self, way: Way, paths: &[PathBuf], dir: &Path) {
+        match way { Way::Move => transfer::bring(self, paths, dir, true), Way::Copy => transfer::bring(self, paths, dir, false), Way::Link => link::here(self, paths, dir) }
     }
 }

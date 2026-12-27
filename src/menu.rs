@@ -77,7 +77,7 @@ impl App {
                 ui.separator();
                 self.part_items(ui, &[Part::NewFolder, Part::NewFile]);
                 ui.separator();
-                self.part_items(ui, &[Part::Rename, Part::Compress, Part::Delete, Part::Properties]);
+                self.part_items(ui, &[Part::Rename, Part::Duplicate, Part::Link, Part::Compress, Part::Delete, Part::Properties]);
                 ui.separator();
                 if item(ui, true, "Quit", "Ctrl+Q") { ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close); }
             });
@@ -183,7 +183,7 @@ impl App {
         ui.separator();
         self.part_items(ui, &[Part::Cut, Part::Copy, Part::Paste]);
         ui.separator();
-        self.part_items(ui, &[Part::Rename, Part::Delete]);
+        self.part_items(ui, &[Part::Rename, Part::Duplicate, Part::Link, Part::Delete]);
         ui.separator();
         self.part_items(ui, &[Part::Properties]);
         open

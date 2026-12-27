@@ -41,6 +41,7 @@ pub struct Entry {
     pub created: String, // empty when the drive does not know
     pub uid: u32,
     pub mode: u32,
+    pub link: Option<bool>, // it is one, and whether it leads anywhere
     pub from: Option<PathBuf>, // in the trash: the folder it was in
     pub hit: Option<String>, // found by its contents: "12: the line"
 }
@@ -218,6 +219,7 @@ impl App {
     pub fn open_entry(&mut self, path: PathBuf) {
         if self.in_trash() { self.status = "Restore it first to open it".into(); return; }
         if path.is_dir() { return self.go(path); }
+        if let Ok(to) = std::fs::read_link(&path) && !path.exists() { self.status = format!("This link leads to {}, which is not there", to.display()); return; }
         self.select(&path);
         self.scroll = false;
         self.fitting = None; // a program may have been installed since

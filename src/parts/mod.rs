@@ -3,6 +3,7 @@
 //! new_folder.rs is finished: it shows how a part with a dialog works.
 pub mod compress;
 mod delete;
+pub mod link;
 mod new_file;
 mod new_folder;
 mod open_with;
@@ -19,30 +20,31 @@ use eframe::egui::{self, Key, Modifiers, RichText};
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq)]
-pub enum Part { NewFolder, NewFile, Rename, Copy, Cut, Paste, Delete, Properties, OpenWith, Unpack, Compress, Restore, Purge, EmptyTrash, NameBookmark }
+pub enum Part { NewFolder, NewFile, Rename, Copy, Cut, Paste, Delete, Properties, OpenWith, Unpack, Compress, Duplicate, Link, Restore, Purge, EmptyTrash, NameBookmark }
 
 impl Part {
-    pub const ALL: [Part; 8] = [Part::NewFolder, Part::NewFile, Part::Rename, Part::Copy, Part::Cut, Part::Paste, Part::Delete, Part::Properties];
+    pub const ALL: [Part; 9] = [Part::Duplicate, Part::NewFolder, Part::NewFile, Part::Rename, Part::Copy, Part::Cut, Part::Paste, Part::Delete, Part::Properties];
 
     pub fn label(self) -> &'static str {
-        match self { Part::NewFolder => "New Folder", Part::NewFile => "New File", Part::Rename => "Rename", Part::Copy => "Copy", Part::Cut => "Cut", Part::Paste => "Paste", Part::Delete => "Delete", Part::Properties => "Properties", Part::OpenWith => "Other Program", Part::Unpack => "Unpack", Part::Compress => "Compress", Part::Restore => "Restore", Part::Purge => "Delete For Good", Part::EmptyTrash => "Empty Trash", Part::NameBookmark => "Rename Bookmark" }
+        match self { Part::NewFolder => "New Folder", Part::NewFile => "New File", Part::Rename => "Rename", Part::Copy => "Copy", Part::Cut => "Cut", Part::Paste => "Paste", Part::Delete => "Delete", Part::Properties => "Properties", Part::OpenWith => "Other Program", Part::Unpack => "Unpack", Part::Compress => "Compress", Part::Duplicate => "Duplicate", Part::Link => "Create Link", Part::Restore => "Restore", Part::Purge => "Delete For Good", Part::EmptyTrash => "Empty Trash", Part::NameBookmark => "Rename Bookmark" }
     }
 
     pub fn key(self) -> Option<(Modifiers, Key)> {
         Some(match self {
             Part::NewFolder => (Modifiers::CTRL | Modifiers::SHIFT, Key::N),
             Part::NewFile => (Modifiers::CTRL, Key::N),
+            Part::Duplicate => (Modifiers::CTRL | Modifiers::SHIFT, Key::D),
             Part::Rename => (Modifiers::NONE, Key::F2),
             Part::Delete => (Modifiers::NONE, Key::Delete),
             Part::Properties => (Modifiers::ALT, Key::Enter),
             Part::Copy | Part::Cut | Part::Paste => return None, // App::keys calls them
-            Part::OpenWith | Part::Unpack | Part::Compress | Part::Restore | Part::Purge | Part::EmptyTrash | Part::NameBookmark => return None,
+            Part::OpenWith | Part::Unpack | Part::Compress | Part::Link | Part::Restore | Part::Purge | Part::EmptyTrash | Part::NameBookmark => return None,
         })
     }
 
     /// Its keys as the menus show them.
     pub fn keys(self) -> &'static str {
-        match self { Part::NewFolder => "Ctrl+Shift+N", Part::NewFile => "Ctrl+N", Part::Rename => "F2", Part::Copy => "Ctrl+C", Part::Cut => "Ctrl+X", Part::Paste => "Ctrl+V", Part::Delete => "Del", Part::Properties => "Alt+Enter", Part::Purge => "Del", Part::OpenWith | Part::Unpack | Part::Compress | Part::Restore | Part::EmptyTrash | Part::NameBookmark => "" }
+        match self { Part::NewFolder => "Ctrl+Shift+N", Part::NewFile => "Ctrl+N", Part::Rename => "F2", Part::Copy => "Ctrl+C", Part::Cut => "Ctrl+X", Part::Paste => "Ctrl+V", Part::Delete => "Del", Part::Properties => "Alt+Enter", Part::Purge => "Del", Part::Duplicate => "Ctrl+Shift+D", Part::OpenWith | Part::Unpack | Part::Compress | Part::Link | Part::Restore | Part::EmptyTrash | Part::NameBookmark => "" }
     }
 
     /// Whether it can be chosen now.
@@ -55,7 +57,7 @@ impl Part {
             Part::NewFolder | Part::NewFile => app.search.is_none(),
             Part::Restore | Part::Purge | Part::EmptyTrash | Part::NameBookmark => false,
             Part::OpenWith | Part::Unpack => app.selected.len() == 1 && app.selected[0].is_file(),
-            Part::Rename | Part::Copy | Part::Cut | Part::Delete | Part::Properties | Part::Compress => !app.selected.is_empty(),
+            Part::Rename | Part::Copy | Part::Cut | Part::Delete | Part::Properties | Part::Compress | Part::Duplicate | Part::Link => !app.selected.is_empty(),
             Part::Paste => app.search.is_none() && !app.clipboard.is_empty(),
         }
     }
@@ -78,6 +80,8 @@ impl Part {
             Part::OpenWith => open_with::open(app),
             Part::Unpack => unpack::open(app),
             Part::Compress => compress::open(app),
+            Part::Duplicate => transfer::duplicate(app),
+            Part::Link => link::open(app),
             Part::NameBookmark => {} // the bookmark opens it
         }
     }
@@ -95,7 +99,7 @@ impl Part {
             Part::Unpack => unpack::show(app, ctx),
             Part::Compress => compress::show(app, ctx),
             Part::NameBookmark => crate::bookmarks::show(app, ctx),
-            Part::Copy | Part::Cut | Part::Paste | Part::Restore => {}
+            Part::Copy | Part::Cut | Part::Paste | Part::Duplicate | Part::Link | Part::Restore => {}
         }
     }
 }

@@ -33,7 +33,7 @@ pub struct Outcome {
 
 /// Back and Restore undo a move and a delete.
 #[derive(Clone, Copy, PartialEq)]
-pub enum Kind { Copy, Move, Compress, Back, Restore }
+pub enum Kind { Copy, Duplicate, Move, Compress, Back, Restore }
 
 pub struct Job {
     what: String, // "3 items"
@@ -55,7 +55,7 @@ impl Job {
         Job { what, dir: dir.to_path_buf(), kind, step, start: Instant::now(), measured: None, progress, news }
     }
 
-    pub fn moves(&self) -> bool { !matches!(self.kind, Kind::Copy | Kind::Compress) }
+    pub fn moves(&self) -> bool { !matches!(self.kind, Kind::Copy | Kind::Duplicate | Kind::Compress) }
 }
 
 /// "45 s", "3 min", "2 h 5 min"
@@ -91,6 +91,9 @@ impl App {
             let done = match (kind, &end.arrived[..]) {
                 (Kind::Compress, []) => "No archive was made".into(),
                 (Kind::Compress, [to, ..]) => format!("Compressed into {}", file_name(to)),
+                (Kind::Duplicate, []) => "No copy was made".into(),
+                (Kind::Duplicate, [to]) => format!("Made the copy {}", file_name(to)),
+                (Kind::Duplicate, all) => format!("Made copies of {}", count(all.len())),
                 (Kind::Back, []) => "Nothing was moved back".into(),
                 (Kind::Restore, []) => "Nothing was restored".into(),
                 (Kind::Back, [one]) => format!("Moved back to {}", one.display()),
@@ -162,6 +165,7 @@ impl Job {
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     ui.label(match self.kind {
                         Kind::Compress => format!("Compressing {}", self.what),
+                        Kind::Duplicate => format!("Copying {}", self.what),
                         Kind::Copy => format!("Copying {} into {into}", self.what),
                         Kind::Move => format!("Moving {} into {into}", self.what),
                         Kind::Back => format!("Moving {} back", self.what),
