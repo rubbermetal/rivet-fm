@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 pub fn entry(path: &Path) -> Option<Entry> {
     let info = path.metadata().or_else(|_| path.symlink_metadata()).ok()?;
     let modified = info.modified().map(|t| chrono::DateTime::<chrono::Local>::from(t).format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
-    Some(Entry { name: path.file_name()?.to_string_lossy().into_owned(), path: path.to_path_buf(), is_dir: info.is_dir(), size: if info.is_dir() { 0 } else { info.len() }, modified, from: None })
+    Some(Entry { name: path.file_name()?.to_string_lossy().into_owned(), path: path.to_path_buf(), is_dir: info.is_dir(), size: if info.is_dir() { 0 } else { info.len() }, modified, from: None, hit: None })
 }
 
 /// 1536 -> "1.5 KB"
@@ -57,7 +57,8 @@ impl App {
                     let (r, _) = ui.allocate_exact_size(vec2(24.0, 22.0), Sense::hover());
                     self.draw_entry(ui, r, egui::Rect::from_center_size(r.center(), vec2(18.0, 16.0)), &e.path, &e.name, e.is_dir);
                     ui.label(&e.name);
-                    if let Some(place) = self.found_in(e) { ui.label(RichText::new(place).weak()); }
+                    if let Some(place) = self.found_in(e).filter(|p| !p.is_empty()) { ui.label(RichText::new(place).weak()); }
+                    if let Some(hit) = &e.hit { ui.add_space(8.0); ui.add(egui::Label::new(RichText::new(hit).size(12.0).weak()).truncate()); }
                 });
                 row.col(|ui| { ui.label(if e.is_dir { String::new() } else { human_size(e.size) }); });
                 if dated { row.col(|ui| { ui.label(&e.modified); }); }

@@ -37,7 +37,7 @@ impl App {
                 ui.painter().galley(pos2(rect.center().x, rect.top() + 62.0), name, color);
                 self.clicks(&r, i, &mut opened);
                 match self.found_in(e) {
-                    Some(place) => { r.on_hover_text(format!("{}\n{place}", e.name)); }
+                    Some(place) => { r.on_hover_text([e.name.as_str(), &place, e.hit.as_deref().unwrap_or("")].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("\n")); }
                     None => if short { r.on_hover_text(&e.name); }
                 }
             }

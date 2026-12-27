@@ -2682,6 +2682,7 @@ dependencies = [
  "eframe",
  "egui_extras",
  "image",
+ "memchr",
  "raw-window-handle",
  "resvg",
  "serde_json",

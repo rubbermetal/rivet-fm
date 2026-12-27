@@ -12,6 +12,7 @@ mod parts;
 mod previews;
 mod programs;
 mod search;
+mod contents;
 mod split;
 mod tabs;
 mod trash_view;
@@ -32,6 +33,7 @@ pub struct Entry {
     pub size: u64,
     pub modified: String, // "2026-12-27 14:05"; in the trash: when it was deleted
     pub from: Option<PathBuf>, // in the trash: the folder it was in
+    pub hit: Option<String>, // found by its contents: "12: the line"
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -122,7 +124,7 @@ impl App {
     fn read(&mut self) {
         self.fitting = None;
         if let Some(s) = &mut self.search {
-            s.found = s.found.iter().filter_map(|e| list::entry(&e.path)).collect();
+            s.found = s.found.iter().filter_map(|e| Some(Entry { hit: e.hit.clone(), ..list::entry(&e.path)? })).collect();
         } else if self.in_trash() {
             self.all = trash_view::read().unwrap_or_else(|e| { self.status = format!("Cannot read the trash: {e}"); vec![] });
         } else {
@@ -238,7 +240,11 @@ impl App {
     }
 
     fn keys(&mut self, ctx: &egui::Context) {
-        if self.dialog.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::F)) { self.open_search(); }
+        if self.dialog.is_none() {
+            // With Shift first: Ctrl+F fits Ctrl+Shift+F too.
+            if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL | Modifiers::SHIFT, Key::F)) { self.open_search(true); }
+            if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::F)) { self.open_search(false); }
+        }
         if self.dialog.is_none() { self.tab_keys(ctx); }
         if self.dialog.is_some() || ctx.wants_keyboard_input() {
             return;

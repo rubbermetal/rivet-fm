@@ -80,7 +80,8 @@ impl App {
                 ui.separator();
                 self.select_items(ui);
                 ui.separator();
-                if item(ui, !self.in_trash(), "Search", "Ctrl+F") { self.open_search(); }
+                if item(ui, !self.in_trash(), "Search", "Ctrl+F") { self.open_search(false); }
+                if item(ui, !self.in_trash(), "Search Inside Files", "Ctrl+Shift+F") { self.open_search(true); }
             });
             ui.menu_button("View", |ui| {
                 ui.set_min_width(210.0);
