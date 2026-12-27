@@ -1,0 +1,175 @@
+{
+ "blockdevices": [
+  {
+   "kname": "sda",
+   "pkname": null,
+   "label": null,
+   "parttype": null,
+   "fstype": null,
+   "size": 120000000000,
+   "fsavail": null,
+   "fssize": null,
+   "hotplug": false,
+   "rm": false,
+   "tran": "sata",
+   "mountpoints": []
+  },
+  {
+   "kname": "sda1",
+   "pkname": "sda",
+   "label": "games",
+   "parttype": null,
+   "fstype": "ntfs",
+   "size": 119000000000,
+   "fsavail": 114000000000,
+   "fssize": 119000000000,
+   "hotplug": false,
+   "rm": false,
+   "tran": null,
+   "mountpoints": [
+    "/mnt/games"
+   ]
+  },
+  {
+   "kname": "sdb",
+   "pkname": null,
+   "label": null,
+   "parttype": null,
+   "fstype": null,
+   "size": 1000000000000,
+   "fsavail": null,
+   "fssize": null,
+   "hotplug": false,
+   "rm": false,
+   "tran": "sata",
+   "mountpoints": []
+  },
+  {
+   "kname": "sdb1",
+   "pkname": "sdb",
+   "label": "EFI",
+   "parttype": "c12a7328-f81f-11d2-ba4b-00a0c93ec93b",
+   "fstype": "vfat",
+   "size": 500000000,
+   "fsavail": 333333333,
+   "fssize": 500000000,
+   "hotplug": false,
+   "rm": false,
+   "tran": null,
+   "mountpoints": [
+    "/boot/efi"
+   ]
+  },
+  {
+   "kname": "sdb2",
+   "pkname": "sdb",
+   "label": "swap",
+   "parttype": null,
+   "fstype": "swap",
+   "size": 4000000000,
+   "fsavail": null,
+   "fssize": null,
+   "hotplug": false,
+   "rm": false,
+   "tran": null,
+   "mountpoints": [
+    "[SWAP]"
+   ]
+  },
+  {
+   "kname": "sdb3",
+   "pkname": "sdb",
+   "label": "bench",
+   "parttype": null,
+   "fstype": "btrfs",
+   "size": 927000000000,
+   "fsavail": 500000000000,
+   "fssize": 927000000000,
+   "hotplug": false,
+   "rm": false,
+   "tran": null,
+   "mountpoints": [
+    "/var",
+    "/home",
+    "/.snapshots",
+    "/"
+   ]
+  },
+  {
+   "kname": "sdf",
+   "pkname": null,
+   "label": null,
+   "parttype": null,
+   "fstype": null,
+   "size": 0,
+   "fsavail": null,
+   "fssize": null,
+   "hotplug": true,
+   "rm": true,
+   "tran": "usb",
+   "mountpoints": []
+  },
+  {
+   "kname": "sdg",
+   "pkname": null,
+   "label": null,
+   "parttype": null,
+   "fstype": null,
+   "size": 32000000000,
+   "fsavail": null,
+   "fssize": null,
+   "hotplug": true,
+   "rm": true,
+   "tran": "usb",
+   "mountpoints": []
+  },
+  {
+   "kname": "sdg1",
+   "pkname": "sdg",
+   "label": "bootfs",
+   "parttype": null,
+   "fstype": "vfat",
+   "size": 500000000,
+   "fsavail": 333333333,
+   "fssize": 500000000,
+   "hotplug": true,
+   "rm": true,
+   "tran": null,
+   "mountpoints": [
+    "/media/bootfs"
+   ]
+  },
+  {
+   "kname": "sdg2",
+   "pkname": "sdg",
+   "label": "rootfs",
+   "parttype": null,
+   "fstype": "ext4",
+   "size": 31000000000,
+   "fsavail": 2000000000,
+   "fssize": 31000000000,
+   "hotplug": true,
+   "rm": true,
+   "tran": null,
+   "mountpoints": [
+    "/media/rootfs"
+   ]
+  },
+  {
+   "kname": "sdh",
+   "pkname": null,
+   "label": "CAMERA",
+   "parttype": null,
+   "fstype": "exfat",
+   "size": 64000000000,
+   "fsavail": null,
+   "fssize": null,
+   "hotplug": true,
+   "rm": true,
+   "tran": "usb",
+   "mountpoints": [
+    null
+   ]
+  }
+ ]
+}

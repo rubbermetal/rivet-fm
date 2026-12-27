@@ -3,6 +3,7 @@
 mod details;
 mod drag;
 mod drag_out;
+mod drives;
 mod icons;
 mod jobs;
 mod list;
@@ -88,6 +89,7 @@ pub struct App {
     pub jobs: Vec<jobs::Job>,      // copying and moving that goes on
     side_jobs: Vec<std::sync::mpsc::Receiver<String>>, // short work on threads, each ends with a line for the bottom
     pub undo: undo::Undo,
+    pub drives: drives::Drives,
     pub details: bool, // the details panel is shown
     pub facts: Option<details::Facts>, // what it shows
     pub previews: previews::Previews,
@@ -100,7 +102,7 @@ pub struct App {
 impl App {
     fn new(dir: PathBuf, ctx: &egui::Context) -> Self {
         let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), drives: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
         app.reload();
         app
     }
@@ -302,6 +304,7 @@ impl App {
                 if r.clicked() { self.go(path); } else if r.middle_clicked() { self.open_tab(path, false); }
             }
         });
+        self.drives_list(ui);
     }
 }
 
@@ -332,7 +335,7 @@ impl eframe::App for App {
             });
         });
         self.jobs_panel(ctx);
-        egui::SidePanel::left("places").default_width(150.0).show(ctx, |ui| self.places(ui));
+        egui::SidePanel::left("places").default_width(150.0).show(ctx, |ui| egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.places(ui)));
         if self.in_trash() {
             egui::TopBottomPanel::top("trash").frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(6.0)).show(ctx, |ui| self.trash_bar(ui));
         }
@@ -358,6 +361,15 @@ fn main() -> eframe::Result {
         }
         return Ok(());
     }
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    match &words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["--drives"] => { drives::print(); return Ok(()); }
+        [what @ ("--mount" | "--unmount"), device] => match drives::by_name(device, *what == "--mount") {
+            Ok(text) => { println!("{text}"); return Ok(()); }
+            Err(e) => { eprintln!("{e}"); std::process::exit(1); }
+        },
+        _ => {}
+    }
     let dir = std::env::args_os().nth(1).or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or("/".into());
     let dir = dir.canonicalize().unwrap_or("/".into());
     let options = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([960.0, 620.0]).with_min_inner_size([640.0, 400.0]), ..Default::default() };
@@ -367,6 +379,7 @@ fn main() -> eframe::Result {
         let mut app = App::new(dir, &cc.egui_ctx);
         app.mouse = drag::Mouse::new(cc);
         app.watch.start(&cc.egui_ctx);
+        drives::follow(&app.drives, &cc.egui_ctx);
         Ok(Box::new(app))
     }))
 }

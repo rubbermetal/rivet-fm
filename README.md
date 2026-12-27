@@ -5,6 +5,7 @@ A file manager for Linux in Rust (egui).
 ```
 files                 # opens the home folder
 files ~/Downloads     # opens that folder
+files --drives        # the drives; files --mount sdb1, files --unmount sdb1
 files --type a.php    # its type and the programs for it, the default first
 ./install.sh          # builds it, installs ~/.local/bin/files and the menu entry
 ```
@@ -38,9 +39,11 @@ Trash, in the left column, shows what was deleted, from where and when, on every
 
 Properties of several entries, or of a folder with everything inside, change only the permission bits that are touched, for files and folders apart. `~/.ssh` is left out unless it is chosen by itself.
 
+Drives, in the left column, shows the mounted drives with how full they are, and the ones that can be mounted with a click. Safely Remove unmounts everything on a USB drive or card, never by force. It uses udisks, or the `usb-automount` service with `sudo`. Drives that belong to the computer cannot be removed there.
+
 ## Source
 
-`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo of permissions · `jobs.rs` copying in the background · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
+`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo of permissions · `jobs.rs` copying in the background · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
 
 ## Test
 
