@@ -202,7 +202,7 @@ impl App {
             None if r.clicked() => self.mount_drive(d),
             _ => {}
         }
-        r.on_hover_text(about(d));
+        if self.can_hint() { r.on_hover_text(about(d)); }
     }
 
     fn mount_drive(&mut self, d: &Drive) {

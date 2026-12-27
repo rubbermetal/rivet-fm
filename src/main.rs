@@ -16,6 +16,7 @@ mod split;
 mod tabs;
 mod trash_view;
 mod undo;
+mod bookmarks;
 mod watch;
 
 use eframe::egui::{self, Key, Modifiers, RichText};
@@ -91,6 +92,7 @@ pub struct App {
     pub undo: undo::Undo,
     pub many: Option<parts::rename_many::Many>, // in the open Rename for several entries
     pub drives: drives::Drives,
+    pub bookmarks: bookmarks::Bookmarks,
     pub details: bool, // the details panel is shown
     pub facts: Option<details::Facts>, // what it shows
     pub previews: previews::Previews,
@@ -103,7 +105,7 @@ pub struct App {
 impl App {
     fn new(dir: PathBuf, ctx: &egui::Context) -> Self {
         let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), many: None, drives: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), many: None, drives: Default::default(), bookmarks: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
         app.reload();
         app
     }
@@ -262,6 +264,7 @@ impl App {
         let pressed = |m, k| ctx.input_mut(|i| i.consume_key(m, k));
         if pressed(Modifiers::CTRL | Modifiers::SHIFT, Key::A) { self.invert_selection(); }
         if pressed(Modifiers::CTRL, Key::Z) { self.undo(); }
+        if pressed(Modifiers::CTRL, Key::D) { self.add_bookmark(&self.dir.clone()); }
         if pressed(Modifiers::CTRL, Key::A) { self.select_all(); }
         if pressed(Modifiers::CTRL, Key::H) { self.show_hidden = !self.show_hidden; self.reload(); }
         if pressed(Modifiers::CTRL, Key::Q) { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
@@ -305,6 +308,7 @@ impl App {
                 if r.clicked() { self.go(path); } else if r.middle_clicked() { self.open_tab(path, false); }
             }
         });
+        self.bookmarks_list(ui);
         self.drives_list(ui);
     }
 }

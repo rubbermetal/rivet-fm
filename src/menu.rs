@@ -92,6 +92,8 @@ impl App {
                 if item(ui, !self.forward.is_empty(), "Forward", "Alt+Right") { self.step(false); }
                 if item(ui, self.above().is_some(), "Up", "Alt+Up") { self.up(); }
                 if item(ui, true, "Home", "Alt+Home") { self.go(crate::home()); }
+                ui.separator();
+                if item(ui, !self.in_trash(), "Bookmark This Folder", "Ctrl+D") { self.add_bookmark(&self.dir.clone()); }
             });
         });
     }
@@ -148,6 +150,7 @@ impl App {
         if self.in_trash() { self.part_items(ui, &[Part::Restore, Part::Purge]); return false; }
         let open = item(ui, self.selected.len() == 1, "Open", "Enter");
         if let [path] = &self.selected[..] && path.is_dir() && item(ui, true, "Open in New Tab", "") { self.open_tab(path.clone(), true); }
+        if let [path] = &self.selected[..] && path.is_dir() && item(ui, true, "Add to Bookmarks", "") { self.add_bookmark(&path.clone()); }
         if let [path] = &self.selected[..] && path.is_file() {
             let path = path.clone();
             ui.menu_button("Open With", |ui| {
@@ -178,6 +181,9 @@ impl App {
             self.part_items(ui, &[Part::NewFolder, Part::NewFile]);
             ui.separator();
             self.part_items(ui, &[Part::Paste]);
+            ui.separator();
+            if item(ui, true, "Bookmark This Folder", "Ctrl+D") { self.add_bookmark(&self.dir.clone()); }
+            ui.separator();
         }
         self.select_items(ui);
         ui.separator();

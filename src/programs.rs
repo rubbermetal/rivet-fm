@@ -19,6 +19,8 @@ fn home(variable: &str, usual: &str) -> PathBuf {
     env::var_os(variable).filter(|v| !v.is_empty()).map_or_else(|| crate::home().join(usual), PathBuf::from)
 }
 
+pub fn config_home() -> PathBuf { home("XDG_CONFIG_HOME", ".config") }
+
 pub fn data_home() -> PathBuf { home("XDG_DATA_HOME", ".local/share") }
 
 /// Where data of programs is, the user's own first.
