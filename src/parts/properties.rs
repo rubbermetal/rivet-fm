@@ -83,7 +83,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     let mut changed = vec![];
     if edit.name != info.name {
         match rename(&path, &edit.name) {
-            Ok(to) => { changed.push(format!("renamed to {}", file_name(&to))); app.renamed(&path, &to); path = to; }
+            Ok(to) => { changed.push(format!("renamed to {}", file_name(&to))); crate::undo::remember(&app.undo, crate::undo::Step::Rename(path.clone(), to.clone())); app.renamed(&path, &to); path = to; }
             Err(problem) => { fail(app, problem); app.permissions = inside; STATE.with(|s| *s.borrow_mut() = Some((path, info, edit))); return; }
         }
     }
@@ -92,7 +92,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         match std::fs::set_permissions(&path, PermissionsExt::from_mode(edit.mode)) {
             Ok(()) => {
                 changed.push("permissions changed".into());
-                if let (Ok(before), Ok(mut u)) = (before, app.undo.lock()) { *u = vec![crate::undo::Was::new(&path, &before, edit.mode)]; }
+                if let Ok(before) = before { crate::undo::remember(&app.undo, crate::undo::Step::Modes(vec![crate::undo::Was::new(&path, &before, edit.mode)])); }
             }
             Err(e) => { fail(app, format!("Cannot change the permissions: {e}")); app.permissions = inside; STATE.with(|s| *s.borrow_mut() = Some((path, info, edit))); return; }
         }

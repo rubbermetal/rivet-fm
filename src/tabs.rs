@@ -1,7 +1,7 @@
 //! Tabs. The open tab lives in App itself; the others wait in App::tabs, and switching swaps them.
 use crate::{App, Entry, Sort, search::Search};
 use eframe::egui::{self, Align, FocusDirection, FontId, Key, Modifiers, PointerButton, Rect, Sense, Stroke, Ui, pos2, text::LayoutJob, vec2};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Swaps what a pane has for itself between App and a Tab.
 macro_rules! swap_pane {
@@ -65,6 +65,14 @@ impl App {
         let id = self.new_id();
         self.tabs.push(Tab::new(id, dir, self.icon_view, self.sort, self.descending));
         if front { self.switch_tab(self.tabs.len() - 1); }
+    }
+
+    /// Takes every pane that is in a folder, or in something inside it, to the new place of that folder.
+    pub fn move_along(&mut self, old: &Path, new: &Path) {
+        let tabs = self.tabs.iter_mut().flat_map(|t| std::iter::once(&mut t.dir).chain(t.other.as_mut().map(|o| &mut o.dir)));
+        for dir in tabs.chain([&mut self.dir]).chain(self.other.as_mut().map(|o| &mut o.dir)) {
+            if let Ok(inside) = dir.strip_prefix(old) { *dir = if inside.as_os_str().is_empty() { new.to_path_buf() } else { new.join(inside) }; }
+        }
     }
 
     /// Closes a tab; the last one stays.

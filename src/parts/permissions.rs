@@ -1,7 +1,7 @@
 //! Permissions of several entries at once, and of everything inside folders: files and folders apart, and only the bits that were
 //! touched change. A bit that some have and others have not shows a line. Links are never followed.
 use super::{Part, open_dialog};
-use crate::{App, list::human_size, parts::transfer::count, undo::Was};
+use crate::{App, list::human_size, parts::transfer::count, undo::{Step, Was, remember}};
 use eframe::egui::{self, Checkbox, Context, RichText, Ui};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -125,7 +125,7 @@ impl Permissions {
             let mut text = format!("Changed the permissions of {}", count(work.changed.len()));
             if work.spared { text += "; ~/.ssh left as it was"; }
             if let Some(first) = work.failed.first() { text += &format!("; {} failed: {first}", count(work.failed.len())); }
-            if !work.changed.is_empty() && let Ok(mut u) = undo.lock() { *u = work.changed; }
+            remember(&undo, Step::Modes(work.changed));
             text
         });
         true

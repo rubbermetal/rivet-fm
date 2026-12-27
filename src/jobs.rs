@@ -1,5 +1,5 @@
 //! Copying and moving in the background: how far each job is, above the bottom line, with a button to stop it.
-use crate::{App, list::human_size, parts::transfer::count};
+use crate::{App, list::human_size, parts::transfer::{count, file_name}, undo::{Step, remember}};
 use eframe::egui::{self, Align, Context, Layout, ProgressBar, RichText, Ui, ViewportCommand};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, atomic::{AtomicBool, AtomicU64, Ordering::Relaxed}, mpsc};
@@ -17,6 +17,7 @@ pub struct Progress {
 
 impl Progress {
     pub fn stopped(&self) -> bool { self.stop.load(Relaxed) }
+    pub fn stop(&self) { self.stop.store(true, Relaxed); }
 }
 
 #[derive(Default)]
@@ -24,13 +25,21 @@ pub struct Outcome {
     pub arrived: Vec<PathBuf>,
     pub failed: Vec<String>,
     pub stopped: bool,
+    pub moved: Vec<(PathBuf, PathBuf)>, // from and to, of what has left its old place
+    pub numbered: usize, // how many of them got another name, as theirs was taken
+    pub rest: Vec<PathBuf>, // not done, as it was stopped
     pub kept: bool, // a move that left the originals where they were, as not all of it arrived
 }
+
+/// Back and Restore undo a move and a delete.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Kind { Copy, Move, Back, Restore }
 
 pub struct Job {
     what: String, // "3 items"
     dir: PathBuf,
-    cut: bool,
+    kind: Kind,
+    step: Option<Step>, // what it undoes
     start: Instant,
     measured: Option<Instant>, // when the copying itself began
     progress: Arc<Progress>,
@@ -38,13 +47,15 @@ pub struct Job {
 }
 
 impl Job {
-    pub fn start(what: String, dir: &Path, cut: bool, work: impl FnOnce(&Progress) -> Outcome + Send + 'static) -> Job {
+    pub fn start(what: String, dir: &Path, kind: Kind, step: Option<Step>, work: impl FnOnce(&Progress) -> Outcome + Send + 'static) -> Job {
         let progress = Arc::new(Progress::default());
         let (out, news) = mpsc::channel();
         let its = progress.clone();
         std::thread::spawn(move || { let _ = out.send(work(&its)); });
-        Job { what, dir: dir.to_path_buf(), cut, start: Instant::now(), measured: None, progress, news }
+        Job { what, dir: dir.to_path_buf(), kind, step, start: Instant::now(), measured: None, progress, news }
     }
+
+    pub fn moves(&self) -> bool { self.kind != Kind::Copy }
 }
 
 /// "45 s", "3 min", "2 h 5 min"
@@ -57,22 +68,37 @@ impl App {
     /// Takes in the jobs that have ended. Call it every frame.
     pub fn follow_jobs(&mut self, ctx: &Context) {
         let mut ended = vec![];
-        self.jobs.retain(|job| match job.news.try_recv() {
+        self.jobs.retain_mut(|job| match job.news.try_recv() {
             Err(mpsc::TryRecvError::Empty) => true,
-            news => { ended.push((job.dir.clone(), job.cut, job.start.elapsed(), news.unwrap_or_else(|_| Outcome { failed: vec!["it broke off".into()], ..Default::default() }))); false }
+            news => { ended.push((job.dir.clone(), job.kind, job.step.take(), job.start.elapsed(), news.unwrap_or_else(|_| Outcome { failed: vec!["it broke off".into()], ..Default::default() }))); false }
         });
-        for (dir, cut, took, end) in ended {
+        for (dir, kind, step, took, mut end) in ended {
+            let undo = matches!(kind, Kind::Back | Kind::Restore);
+            if undo { for (old, new) in &end.moved { self.move_along(old, new); } }
+            // What a stopped undo has not put back can still be undone.
+            if let Some(mut step) = step { step.keep(&end.rest); remember(&self.undo, step); }
+            if kind == Kind::Move { remember(&self.undo, Step::Move(std::mem::take(&mut end.moved))); }
             self.reload();
             // After a long one the user is busy with something else.
             if took < Duration::from_secs(2) {
-                let select = |app: &mut App| if app.dir == dir && app.search.is_none() && !end.arrived.is_empty() {
-                    app.selected = end.arrived.iter().filter(|p| p.symlink_metadata().is_ok()).cloned().collect();
-                    app.anchor = app.entries.iter().position(|e| e.path == end.arrived[0]);
+                let select = |app: &mut App| if (undo || app.dir == dir) && app.search.is_none() && !end.arrived.is_empty() {
+                    app.selected = end.arrived.iter().filter(|p| p.parent() == Some(&app.dir) && p.symlink_metadata().is_ok()).cloned().collect();
+                    app.anchor = app.selected.first().and_then(|p| app.entries.iter().position(|e| e.path == *p));
                 };
                 select(self);
                 self.with_other(select);
             }
-            self.status = format!("{}{} {} into {}", if end.stopped { "Stopped. " } else { "" }, if cut && !end.kept { "Moved" } else { "Copied" }, count(end.arrived.len()), dir.display());
+            let done = match (kind, &end.arrived[..]) {
+                (Kind::Back, []) => "Nothing was moved back".into(),
+                (Kind::Restore, []) => "Nothing was restored".into(),
+                (Kind::Back, [one]) => format!("Moved back to {}", one.display()),
+                (Kind::Restore, [one]) => format!("Restored {}", one.display()),
+                (Kind::Back, all) => format!("Moved {} back", count(all.len())),
+                (Kind::Restore, all) => format!("Restored {}", count(all.len())),
+                (_, all) => format!("{} {} into {}", if kind == Kind::Move && !end.kept { "Moved" } else { "Copied" }, count(all.len()), dir.display()),
+            };
+            self.status = format!("{}{done}", if end.stopped { "Stopped. " } else { "" });
+            if undo && end.numbered > 0 && end.arrived.len() > 1 { self.status += &format!("; {} under another name, as the old one is taken", count(end.numbered)); }
             if let Some(first) = end.failed.first() { self.status += &format!("; {} failed: {first}", count(end.failed.len())); }
             if end.kept { self.status += "; the originals are still there"; }
         }
@@ -108,7 +134,7 @@ impl App {
                 stay = ui.button("Keep Window Open").clicked();
             }));
         });
-        if stop { for job in &self.jobs { job.progress.stop.store(true, Relaxed); } }
+        if stop { for job in &self.jobs { job.progress.stop(); } }
         else if !stopping && (stay || modal.should_close()) { self.closing = false; }
     }
 }
@@ -117,12 +143,12 @@ impl Job {
     fn show(&mut self, ui: &mut Ui) {
         let p = &self.progress;
         let (done, total) = (p.done.load(Relaxed), p.total.load(Relaxed));
-        let into = self.dir.file_name().map_or("/".into(), |n| n.to_string_lossy().into_owned());
+        let into = file_name(&self.dir);
         let measured = p.measured.load(Relaxed);
         if measured && self.measured.is_none() { self.measured = Some(Instant::now()); }
         ui.horizontal(|ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.add_enabled(!p.stopped(), egui::Button::new("Cancel")).clicked() { p.stop.store(true, Relaxed); }
+                if ui.add_enabled(!p.stopped(), egui::Button::new("Cancel")).clicked() { p.stop(); }
                 let seconds = self.measured.map_or(0.0, |m| m.elapsed().as_secs_f64());
                 let mut text = if p.stopped() { "Stopping".into() } else if !measured { format!("Counting, {}", human_size(total)) } else { format!("{} of {}", human_size(done), human_size(total)) };
                 if measured && !p.stopped() && seconds > 1.0 && done > 0 {
@@ -131,7 +157,12 @@ impl Job {
                 }
                 ui.label(RichText::new(text).weak());
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                    ui.label(format!("{} {} into {into}", if self.cut { "Moving" } else { "Copying" }, self.what));
+                    ui.label(match self.kind {
+                        Kind::Copy => format!("Copying {} into {into}", self.what),
+                        Kind::Move => format!("Moving {} into {into}", self.what),
+                        Kind::Back => format!("Moving {} back", self.what),
+                        Kind::Restore => format!("Restoring {}", self.what),
+                    });
                     let name = p.name.lock().map(|n| n.clone()).unwrap_or_default();
                     ui.add(egui::Label::new(RichText::new(name).weak()).truncate());
                 });

@@ -1,6 +1,6 @@
 //! Rename: asks for the new name of the selected entry and renames it. The name without its extension starts out selected.
 use super::{Part, ask_text, fail, name_problem, open_dialog};
-use crate::App;
+use crate::{App, undo::{Step, remember}};
 use eframe::egui;
 
 pub fn open(app: &mut App) {
@@ -30,6 +30,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     match std::fs::rename(&path, &target) {
         Ok(()) => {
             app.dialog = None;
+            remember(&app.undo, Step::Rename(path.clone(), target.clone()));
             app.renamed(&path, &target);
             app.reload();
             app.select(&target);

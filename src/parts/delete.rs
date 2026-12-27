@@ -1,6 +1,6 @@
 //! Delete: asks first, naming what goes, then moves the selected entries to the trash (crate trash).
 use super::{Part, fail, open_dialog};
-use crate::App;
+use crate::{App, trash_view, undo::{Step, remember}};
 use eframe::egui::{self, RichText};
 
 pub fn open(app: &mut App) {
@@ -38,7 +38,11 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     });
     if cancel || modal.should_close() { app.dialog = None; return; }
     if !done { return; }
-    match trash::delete_all(&targets) {
+    let (before, real) = (trash_view::records(), trash_view::real(&targets));
+    let result = trash::delete_all(&targets);
+    // Also when it failed halfway: some of them are in the trash then.
+    remember(&app.undo, Step::Delete(trash_view::arrived(real, &before)));
+    match result {
         Ok(()) => {
             app.dialog = None;
             app.reload();

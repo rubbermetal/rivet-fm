@@ -1,7 +1,7 @@
 //! Copy, Cut and Paste, from the menus or with Ctrl+C, Ctrl+X and Ctrl+V, and what is dropped. Nothing is overwritten: a second a.txt
 //! becomes "a (2).txt". The work is done on a thread of its own; jobs.rs shows how far it is. An entry arrives as a whole or not at all:
 //! when it is stopped, what was made of it is taken away again, and a moved entry leaves its old place only when all of it has arrived.
-use crate::{App, jobs::{Job, Outcome, Progress}};
+use crate::{App, jobs::{Job, Kind, Outcome, Progress}};
 use std::fs::{self, File, FileTimes};
 use std::io::{self, ErrorKind, Read};
 use std::path::{Path, PathBuf};
@@ -24,45 +24,80 @@ pub fn paste(app: &mut App) {
 /// Starts to copy entries into a folder, or to move them, under names nothing has yet.
 pub fn bring(app: &mut App, sources: &[PathBuf], dir: &Path, cut: bool) {
     // Moving an entry into the folder it is already in would only make a second copy of it.
-    let sources: Vec<PathBuf> = sources.iter().filter(|s| !cut || s.parent() != Some(dir)).cloned().collect();
-    if sources.is_empty() { return; }
-    let to = dir.to_path_buf();
-    app.jobs.push(Job::start(count(sources.len()), dir, cut, move |progress| transfer(&sources, &to, cut, progress)));
+    let tasks: Vec<Task> = sources.iter().filter(|s| !cut || s.parent() != Some(dir)).map(|s| Task { source: s.clone(), to: dir.join(file_name(s)), back: false, info: None }).collect();
+    if tasks.is_empty() { return; }
+    app.jobs.push(Job::start(count(tasks.len()), dir, if cut { Kind::Move } else { Kind::Copy }, None, move |progress| transfer(tasks, cut, progress)));
 }
 
-fn transfer(sources: &[PathBuf], dir: &Path, cut: bool, progress: &Progress) -> Outcome {
+/// One entry and where it goes.
+pub struct Task {
+    pub source: PathBuf,
+    pub to: PathBuf,
+    pub back: bool, // to its old place, whose folder may be gone
+    pub info: Option<PathBuf>, // its record in the trash, which goes when it has left
+}
+
+impl Task {
+    fn dir(&self) -> &Path { self.to.parent().unwrap_or(Path::new("/")) }
+
+    /// Where it can go now.
+    fn free(&self) -> PathBuf { if self.to.symlink_metadata().is_err() { self.to.clone() } else { free_name(self.dir(), &file_name(&self.to)) } }
+
+    /// On the same drive a move is one step, whatever the size.
+    fn step(&self, out: &mut Outcome) -> bool {
+        let to = self.free();
+        let done = fs::rename(&self.source, &to).is_ok();
+        if done { self.left(to, out); }
+        done
+    }
+
+    /// All of it has arrived and nothing is at the old place.
+    fn left(&self, to: PathBuf, out: &mut Outcome) {
+        if let Some(info) = &self.info { let _ = fs::remove_file(info); }
+        if to != self.to { out.numbered += 1; }
+        out.moved.push((self.source.clone(), to.clone()));
+        out.arrived.push(to);
+    }
+}
+
+pub fn transfer(tasks: Vec<Task>, cut: bool, progress: &Progress) -> Outcome {
     let mut out = Outcome::default();
     let mut left = vec![];
-    for source in sources {
-        if source.symlink_metadata().is_err() { out.failed.push(format!("{}: it is gone", file_name(source))); }
-        else if source.is_dir() && dir.starts_with(source) { out.failed.push(format!("{}: a folder cannot go into itself", file_name(source))); }
-        else {
-            // On the same drive a move is one step, whatever the size.
-            let to = free_name(dir, &file_name(source));
-            if cut && fs::rename(source, &to).is_ok() { out.arrived.push(to); } else { left.push(source); }
-        }
+    for task in tasks {
+        if task.source.symlink_metadata().is_err() { out.failed.push(format!("{}: it is gone", file_name(&task.source))); }
+        else if task.source.is_dir() && task.dir().starts_with(&task.source) { out.failed.push(format!("{}: a folder cannot go into itself", file_name(&task.source))); }
+        else if !(cut && task.dir().is_dir() && task.step(&mut out)) { left.push(task); }
     }
-    for source in &left { measure(source, progress); }
+    for task in &left { measure(&task.source, progress); }
     progress.measured.store(true, Relaxed);
-    for source in left {
+    let mut left = left.into_iter();
+    while let Some(task) = left.next() {
+        if progress.stopped() { out.rest.push(task.source); break; }
+        // Not before the others are back: this folder may have been one of them.
+        if task.back && !task.dir().is_dir() {
+            if let Err(e) = fs::create_dir_all(task.dir()) { out.failed.push(format!("{}: {e}", file_name(&task.to))); continue; }
+            if task.step(&mut out) { continue; }
+        }
         let mut work = Work { progress, made: vec![], failed: vec![] };
         let to = loop {
-            let to = free_name(dir, &file_name(source));
-            match work.put(source, &to) {
+            let to = task.free();
+            match work.put(&task.source, &to) {
                 // Another job took the name in the meantime.
                 Err(e) if e.kind() == ErrorKind::AlreadyExists && work.made.is_empty() => continue,
-                Err(e) => { work.undo(); if !progress.stopped() { out.failed.push(format!("{}: {e}", file_name(source))); } break None; }
+                Err(e) => {
+                    work.undo();
+                    if progress.stopped() { out.rest.push(task.source.clone()); } else { out.failed.push(format!("{}: {e}", file_name(&task.source))); }
+                    break None;
+                }
                 Ok(()) => break Some(to),
             }
         };
-        if let Some(to) = to {
-            // When something inside could not be read, the rest has arrived, but nothing leaves the old place.
-            if cut { if work.failed.is_empty() { work.leave(); } else { out.kept = true; } }
-            out.failed.append(&mut work.failed);
-            out.arrived.push(to);
-        }
-        if progress.stopped() { break; }
+        let Some(to) = to else { continue };
+        // When something inside could not be read, the rest has arrived, but nothing leaves the old place.
+        if cut && work.failed.is_empty() { work.leave(); task.left(to, &mut out); } else { out.kept |= cut; out.arrived.push(to); }
+        out.failed.append(&mut work.failed);
     }
+    out.rest.extend(left.map(|t| t.source));
     out.stopped = progress.stopped();
     out
 }
@@ -177,7 +212,7 @@ fn split(name: &str) -> (&str, &str) {
 }
 
 /// The name of an entry, or its whole path when it has none.
-fn file_name(path: &Path) -> String {
+pub fn file_name(path: &Path) -> String {
     path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 

@@ -74,7 +74,7 @@ impl App {
             });
             ui.menu_button("Edit", |ui| {
                 ui.set_min_width(210.0);
-                if item(ui, self.can_undo(), "Undo Permission Change", "Ctrl+Z") { self.undo(); }
+                if item(ui, self.can_undo(), &self.undo_label(), "Ctrl+Z") { self.undo(); }
                 ui.separator();
                 self.part_items(ui, &[Part::Cut, Part::Copy, Part::Paste]);
                 ui.separator();

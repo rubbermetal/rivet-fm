@@ -45,7 +45,7 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 | Ctrl+N, Ctrl+Shift+N | new file, new folder |
 | F2, Del, Alt+Enter | rename, move to the trash, properties |
 | Ctrl+C, Ctrl+X, Ctrl+V | copy, cut, paste (never overwrites: `a (2).txt`) |
-| Ctrl+Z | undo the last change of permissions, until the program closes |
+| Ctrl+Z | undo the last move, rename, delete or change of permissions, then the one before it, until the program closes |
 | Ctrl+A, Ctrl+Shift+A | select all, invert |
 | Ctrl+F | search in the open folder and everything inside it |
 | Ctrl+T, Ctrl+W | new tab, close tab |
@@ -70,7 +70,7 @@ Drives, in the left column, shows the mounted drives with how full they are, and
 
 ## Source
 
-`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo of permissions · `jobs.rs` copying in the background · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
+`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo · `jobs.rs` copying in the background · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
 
 ## Test
 

@@ -1,7 +1,8 @@
 //! The trash as a folder of its own: what was deleted, from where and when; restoring it and deleting it for good.
 //! The rules are those of freedesktop.org: Trash/files/NAME is the thing, Trash/info/NAME.trashinfo tells where it came from.
-use crate::{App, Entry, list, parts::{Part, transfer::{self, count}}, programs};
+use crate::{App, Entry, list, parts::{Part, transfer::{self, count}}, programs, undo::Gone};
 use eframe::egui::{self, Align, Context, Layout};
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc;
@@ -22,6 +23,26 @@ pub fn read() -> Result<Vec<Entry>, String> {
         entry.from = Some(item.original_parent);
         Some(entry)
     }).collect())
+}
+
+/// The records of everything in the trash, to tell afterwards which are new.
+pub fn records() -> HashSet<PathBuf> {
+    trash::os_limited::trash_folders().unwrap_or_default().iter().filter_map(|t| fs::read_dir(t.join("info")).ok()).flatten().flatten().map(|i| i.path()).collect()
+}
+
+/// Each target with its path without links on the way. To be asked while they are there: one can be inside another.
+pub fn real(targets: &[PathBuf]) -> Vec<(PathBuf, PathBuf)> {
+    targets.iter().filter_map(|t| Some((t.clone(), t.parent()?.canonicalize().ok()?.join(t.file_name()?)))).collect()
+}
+
+/// Which of the targets went to the trash since `before`, in their order.
+pub fn arrived(targets: Vec<(PathBuf, PathBuf)>, before: &HashSet<PathBuf>) -> Vec<Gone> {
+    let mut new: HashMap<PathBuf, trash::TrashItem> = trash::os_limited::list().unwrap_or_default().into_iter().filter(|t| !before.contains(Path::new(&t.id))).map(|t| (t.original_path(), t)).collect();
+    targets.into_iter().filter_map(|(from, real)| {
+        let item = new.remove(&real)?;
+        let info = PathBuf::from(&item.id);
+        Some(Gone { thing: thing(&info)?, info, from, real, time: item.time_deleted })
+    }).collect()
 }
 
 /// .../Trash/info/a.txt.trashinfo -> .../Trash/files/a.txt
