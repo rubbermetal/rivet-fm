@@ -1,5 +1,6 @@
 //! Looks for words inside a file. Every word has to be in it, whatever the capitals; words in quotes belong together: "feed water" pump.
-//! Only text is read, a piece at a time, so the size of a file does not matter. Pictures, programs and documents that are packed are passed over.
+//! Text is read a piece at a time, so the size of a file does not matter; documents.rs reads PDF, Word and Excel. Pictures and programs are passed over.
+use crate::documents;
 use memchr::memmem::Finder;
 use std::fs::{self, File};
 use std::io::{self, Cursor, Read};
@@ -31,6 +32,7 @@ pub fn find(path: &Path, words: &[String], stop: &dyn Fn() -> bool) -> Option<St
         let units: Vec<u16> = wide[2..].as_chunks::<2>().0.iter().map(|b| if low_first { u16::from_le_bytes(*b) } else { u16::from_be_bytes(*b) }).collect();
         return look(Cursor::new(String::from_utf16_lossy(&units)), words, PIECE, stop);
     }
+    if documents::is_one(path, &start) { return documents::ask(path, words, stop); }
     if start.contains(&0) { return None; }
     look(Cursor::new(start).chain(file), words, PIECE, stop)
 }
@@ -45,7 +47,7 @@ fn lower(piece: &[u8], plain: bool) -> Vec<u8> {
     }
 }
 
-fn look(mut from: impl Read, words: &[String], size: usize, stop: &dyn Fn() -> bool) -> Option<String> {
+pub fn look(mut from: impl Read, words: &[String], size: usize, stop: &dyn Fn() -> bool) -> Option<String> {
     let finders: Vec<Finder> = words.iter().map(|w| Finder::new(w.as_bytes())).collect();
     let plain = words.iter().all(|w| w.is_ascii());
     let keep = words.iter().map(String::len).max()?;

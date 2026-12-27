@@ -16,6 +16,12 @@ x11rb = "0.13"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "ico", "tiff"] }
 serde_json = "1"
 memchr = "2"
+calamine = { version = "0.41", features = ["chrono"] }
+cfb = "0.17"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+roxmltree = "0.20"
+pdf-extract = "0.12"
+libc = "0.2"
 resvg = { version = "0.42", default-features = false }
 
 [profile.release]

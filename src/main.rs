@@ -13,6 +13,7 @@ mod previews;
 mod programs;
 mod search;
 mod contents;
+mod documents;
 mod split;
 mod tabs;
 mod trash_view;
@@ -364,6 +365,11 @@ pub fn home() -> PathBuf {
 }
 
 fn main() -> eframe::Result {
+    let all: Vec<_> = std::env::args_os().collect();
+    if let [_, what, file, words @ ..] = &all[..] && what == "--find-inside" {
+        documents::answer(Path::new(file), &words.iter().map(|w| w.to_string_lossy().to_lowercase()).collect::<Vec<_>>());
+        return Ok(());
+    }
     if std::env::args().nth(1).is_some_and(|a| a == "--type") {
         for file in std::env::args_os().skip(2) {
             let mime = programs::mime(Path::new(&file));

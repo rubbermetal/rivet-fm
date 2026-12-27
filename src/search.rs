@@ -150,7 +150,7 @@ impl App {
                     ui.label(RichText::new(format!("{}{} found", if s.full { "First " } else { "" }, s.found.len())).weak());
                 }
                 ui.add_space(4.0);
-                for (inside, name, about) in [(true, "Contents", "Words inside text files"), (false, "Names", "Names of files and folders")] {
+                for (inside, name, about) in [(true, "Contents", "Words inside text files and documents"), (false, "Names", "Names of files and folders")] {
                     if ui.selectable_label(s.inside == inside, name).on_hover_text(about).clicked() && s.inside != inside { (s.inside, s.again, s.fresh) = (inside, true, true); }
                 }
                 ui.add_space(4.0);

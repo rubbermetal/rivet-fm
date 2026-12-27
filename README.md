@@ -16,7 +16,7 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 
 | To build | |
 |---|---|
-| Rust with Cargo | 1.88 or newer (made with 1.97) |
+| Rust with Cargo | 1.90 or newer (made with 1.97) |
 | C compiler | `gcc` or `clang`, for linking |
 | Internet | the first time; Cargo gets the Rust libraries, exact versions in `Cargo.lock` |
 
@@ -48,7 +48,7 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 | Ctrl+Z | undo the last move, rename, delete or change of permissions, then the one before it, until the program closes |
 | Ctrl+A, Ctrl+Shift+A | select all, invert |
 | Ctrl+D | put the open folder in the bookmarks |
-| Ctrl+F, Ctrl+Shift+F | search in the open folder and everything inside it: names; words inside text files (`"feed water" pump`: quotes keep words together) |
+| Ctrl+F, Ctrl+Shift+F | search in the open folder and everything inside it: names; words inside text files, PDF, Word, Excel, PowerPoint and OpenDocument (`"feed water" pump`: quotes keep words together). Not read: scanned pages without text, documents with a password |
 | Ctrl+T, Ctrl+W | new tab, close tab |
 | Ctrl+Tab, Ctrl+Shift+Tab (or Ctrl+Page Down, Page Up) | next tab, previous tab |
 | Middle click | on a folder: open it in a tab; on a tab: close it |
@@ -73,11 +73,11 @@ Drives, in the left column, shows the mounted drives with how full they are, and
 
 ## Source
 
-`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs`, `contents.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo · `jobs.rs` copying in the background · `bookmarks.rs` bookmarks · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
+`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs`, `contents.rs`, `documents.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo · `jobs.rs` copying in the background · `bookmarks.rs` bookmarks · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
 
 ## Test
 
-`test/try.sh` builds it and uses it on practice files in a sealed container (image `bonsai-sandbox`); the picture is `test/out/last.png`.
+`test/try.sh` builds it and uses it on practice files in a sealed container (image `bonsai-sandbox`); the picture is `test/out/last.png`. `cargo vendor test/vendor` first gathers the libraries for it.
 
 ```
 test/try.sh 'click a.txt' 'key F2' 'type c' 'key Return' 'run ls /tmp/demo' read
