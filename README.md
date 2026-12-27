@@ -5,6 +5,7 @@ A file manager for Linux in Rust (egui).
 ```
 files                 # opens the home folder
 files ~/Downloads     # opens that folder
+files --type a.php    # its type and the programs for it, the default first
 ./install.sh          # builds it, installs ~/.local/bin/files and the menu entry
 ```
 
@@ -21,9 +22,11 @@ files ~/Downloads     # opens that folder
 | Ctrl+1, Ctrl+2 | icons, details |
 | Ctrl+H, F5, Ctrl+Q | hidden files, refresh, quit |
 
+A file opens in the default program for its type (`~/.config/mimeapps.list`), else in an installed program whose menu entry says that it opens the type (`MimeType=`). Open With > Other Program sets another default. Archives are unpacked with `bsdtar`, or `tar` and `unzip`.
+
 ## Source
 
-`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `search.rs` search · `parts/` one file for each thing it can do.
+`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `search.rs` search · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
 
 ## Test
 

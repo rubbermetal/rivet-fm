@@ -28,6 +28,12 @@ impl App {
         }
     }
 
+    /// Only looks at the name first: this is asked for every frame.
+    fn can_unpack(&self, path: &Path) -> bool {
+        let name = path.to_string_lossy().to_lowercase();
+        [".zip", ".tar", ".tgz", ".gz", ".xz", ".bz2", ".zst", ".7z", ".rar", ".tbz2", ".txz", ".cpio"].iter().any(|e| name.ends_with(e)) && crate::parts::unpack::can(path)
+    }
+
     fn select_items(&mut self, ui: &mut Ui) {
         if item(ui, !self.entries.is_empty(), "Select All", "Ctrl+A") { self.select_all(); }
         if item(ui, !self.entries.is_empty(), "Invert Selection", "Ctrl+Shift+A") { self.invert_selection(); }
@@ -127,6 +133,16 @@ impl App {
     pub fn entry_menu(&mut self, ui: &mut Ui) -> bool {
         ui.set_min_width(210.0);
         let open = item(ui, self.selected.len() == 1, "Open", "Enter");
+        if let [path] = &self.selected[..] && path.is_file() {
+            let path = path.clone();
+            ui.menu_button("Open With", |ui| {
+                ui.set_min_width(170.0);
+                for program in self.fitting(&path) { if item(ui, true, &program.name, "") { self.launch(&program, &path); } }
+                ui.separator();
+                self.part_items(ui, &[Part::OpenWith]);
+            });
+            if self.can_unpack(&path) { self.part_items(ui, &[Part::Unpack]); }
+        }
         if self.search.is_some() && item(ui, self.selected.len() == 1, "Show in Its Folder", "") {
             let path = self.selected[0].clone();
             if let Some(folder) = path.parent() { self.go(folder.to_path_buf()); self.select(&path); }

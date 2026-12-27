@@ -65,7 +65,7 @@ fn put(source: &Path, to: &Path, cut: bool) -> std::io::Result<()> {
 }
 
 /// A name in `dir` that nothing has yet: when a.txt is taken, a (2).txt, then a (3).txt.
-fn free_name(dir: &Path, name: &str) -> PathBuf {
+pub fn free_name(dir: &Path, name: &str) -> PathBuf {
     let (stem, end) = split(name);
     let mut n = 1;
     loop {

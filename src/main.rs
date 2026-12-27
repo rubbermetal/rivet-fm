@@ -1,13 +1,15 @@
-//! A file manager. Usage: files [FOLDER]
-//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. parts/: one file for each thing it can do.
+//! A file manager. Usage: files [FOLDER]; files --type FILE tells its type and the programs for it, the default first
+//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
 mod icons;
 mod list;
 mod menu;
 mod parts;
+mod programs;
 mod search;
 
 use eframe::egui::{self, Key, Modifiers, RichText};
 use parts::Part;
+use programs::Program;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone)]
@@ -55,6 +57,10 @@ pub struct App {
     pub dialog: Option<Dialog>,
     pub clipboard: Vec<PathBuf>,   // copied or cut entries
     pub clipboard_cut: bool,       // true: paste moves them
+    pub choices: Vec<Program>,     // all programs, for the dialog Open With
+    pub always: bool,              // and its check box
+    pub fitting: Option<(PathBuf, Vec<Program>)>, // see fitting()
+    pub unpacking: Vec<std::sync::mpsc::Receiver<Result<PathBuf, String>>>,
     back: Vec<PathBuf>,
     forward: Vec<PathBuf>,
 }
@@ -62,13 +68,14 @@ pub struct App {
 impl App {
     fn new(dir: PathBuf) -> Self {
         let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], back: vec![], forward: vec![] };
         app.reload();
         app
     }
 
     /// Reads the folder again. Call it after every change on the disk. Entries that are gone are no longer selected.
     pub fn reload(&mut self) {
+        self.fitting = None;
         if let Some(s) = &mut self.search {
             s.found = s.found.iter().filter_map(|e| list::entry(&e.path)).collect();
         } else {
@@ -149,12 +156,33 @@ impl App {
         }
     }
 
+    /// Opens a folder here, asks about an archive, and gives any other file to the program for its type.
     pub fn open_entry(&mut self, path: PathBuf) {
-        if path.is_dir() {
-            self.go(path);
-        } else if let Err(e) = open::that_detached(&path) {
-            self.status = format!("Cannot open {}: {e}", path.display());
+        if path.is_dir() { return self.go(path); }
+        self.select(&path);
+        self.scroll = false;
+        if parts::unpack::can(&path) { return Part::Unpack.open(self); }
+        match self.fitting(&path).first() {
+            Some(program) => self.launch(&program.clone(), &path),
+            None => {
+                Part::OpenWith.open(self);
+                if let Some(d) = &mut self.dialog { d.error = "No installed program says that it opens this type".into(); }
+            }
         }
+    }
+
+    /// The programs for a file, the default first. Kept until another file is asked for, as menus ask for every frame.
+    pub fn fitting(&mut self, path: &Path) -> Vec<Program> {
+        if self.fitting.as_ref().is_none_or(|(p, _)| p != path) { self.fitting = Some((path.to_path_buf(), programs::for_type(&programs::mime(path)))); }
+        self.fitting.as_ref().map_or(vec![], |(_, programs)| programs.clone())
+    }
+
+    pub fn launch(&mut self, program: &Program, path: &Path) {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        self.status = match programs::launch(program, path) {
+            Ok(()) => format!("Opened {name} in {}", program.name),
+            Err(e) => format!("Cannot start {}: {e}", program.name),
+        };
     }
 
     fn keys(&mut self, ctx: &egui::Context) {
@@ -224,6 +252,7 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         self.take_found(ctx);
+        parts::unpack::finished(self);
         self.keys(ctx);
         egui::TopBottomPanel::top("menu").show(ctx, |ui| self.menu_bar(ui));
         egui::TopBottomPanel::top("address").frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(6.0)).show(ctx, |ui| self.address_bar(ui));
@@ -248,6 +277,14 @@ pub fn home() -> PathBuf {
 }
 
 fn main() -> eframe::Result {
+    if std::env::args().nth(1).is_some_and(|a| a == "--type") {
+        for file in std::env::args_os().skip(2) {
+            let mime = programs::mime(Path::new(&file));
+            let names: Vec<String> = programs::for_type(&mime).into_iter().map(|p| p.name).collect();
+            println!("{}: {mime}: {}", file.display(), if names.is_empty() { "no program".into() } else { names.join(", ") });
+        }
+        return Ok(());
+    }
     let dir = std::env::args_os().nth(1).or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or("/".into());
     let dir = dir.canonicalize().unwrap_or("/".into());
     let options = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([960.0, 620.0]).with_min_inner_size([640.0, 400.0]), ..Default::default() };
