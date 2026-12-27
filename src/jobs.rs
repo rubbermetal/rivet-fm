@@ -33,7 +33,7 @@ pub struct Outcome {
 
 /// Back and Restore undo a move and a delete.
 #[derive(Clone, Copy, PartialEq)]
-pub enum Kind { Copy, Move, Back, Restore }
+pub enum Kind { Copy, Move, Compress, Back, Restore }
 
 pub struct Job {
     what: String, // "3 items"
@@ -55,7 +55,7 @@ impl Job {
         Job { what, dir: dir.to_path_buf(), kind, step, start: Instant::now(), measured: None, progress, news }
     }
 
-    pub fn moves(&self) -> bool { self.kind != Kind::Copy }
+    pub fn moves(&self) -> bool { !matches!(self.kind, Kind::Copy | Kind::Compress) }
 }
 
 /// "45 s", "3 min", "2 h 5 min"
@@ -89,6 +89,8 @@ impl App {
                 self.with_other(select);
             }
             let done = match (kind, &end.arrived[..]) {
+                (Kind::Compress, []) => "No archive was made".into(),
+                (Kind::Compress, [to, ..]) => format!("Compressed into {}", file_name(to)),
                 (Kind::Back, []) => "Nothing was moved back".into(),
                 (Kind::Restore, []) => "Nothing was restored".into(),
                 (Kind::Back, [one]) => format!("Moved back to {}", one.display()),
@@ -122,12 +124,13 @@ impl App {
     pub fn closing_dialog(&mut self, ctx: &Context) {
         if !self.closing { return; }
         let stopping = self.jobs.iter().all(|j| j.progress.stopped());
+        let packing = self.jobs.iter().all(|j| j.kind == Kind::Compress);
         let (mut stop, mut stay) = (false, false);
         let modal = egui::Modal::new("closing".into()).show(ctx, |ui| {
             ui.set_width(340.0);
-            ui.heading("Files Are Still Being Copied");
+            ui.heading(if packing { "Files Are Still Being Compressed" } else { "Files Are Still Being Copied" });
             ui.add_space(6.0);
-            ui.label("The window closes when they have all arrived.");
+            ui.label("The window closes when it is done.");
             ui.add_space(8.0);
             ui.add_enabled_ui(!stopping, |ui| ui.horizontal(|ui| {
                 stop = ui.button("Stop and Close").clicked();
@@ -158,6 +161,7 @@ impl Job {
                 ui.label(RichText::new(text).weak());
                 ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                     ui.label(match self.kind {
+                        Kind::Compress => format!("Compressing {}", self.what),
                         Kind::Copy => format!("Copying {} into {into}", self.what),
                         Kind::Move => format!("Moving {} into {into}", self.what),
                         Kind::Back => format!("Moving {} back", self.what),

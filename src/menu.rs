@@ -75,7 +75,7 @@ impl App {
                 ui.separator();
                 self.part_items(ui, &[Part::NewFolder, Part::NewFile]);
                 ui.separator();
-                self.part_items(ui, &[Part::Rename, Part::Delete, Part::Properties]);
+                self.part_items(ui, &[Part::Rename, Part::Compress, Part::Delete, Part::Properties]);
                 ui.separator();
                 if item(ui, true, "Quit", "Ctrl+Q") { ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close); }
             });
@@ -173,6 +173,7 @@ impl App {
             });
             if self.can_unpack(&path) { self.part_items(ui, &[Part::Unpack]); }
         }
+        self.part_items(ui, &[Part::Compress]);
         if self.search.is_some() && item(ui, self.selected.len() == 1, "Show in Its Folder", "") {
             let path = self.selected[0].clone();
             if let Some(folder) = path.parent() { self.go(folder.to_path_buf()); self.select(&path); }

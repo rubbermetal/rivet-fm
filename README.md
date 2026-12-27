@@ -61,7 +61,7 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 | Ctrl+1, Ctrl+2 | icons, details |
 | Ctrl+H, F5, Ctrl+Q | hidden files, refresh, quit |
 
-A file opens in the default program for its type (`~/.config/mimeapps.list`), else in an installed program whose menu entry says that it opens the type (`MimeType=`). Open With > Other Program sets another default. Archives are unpacked with `bsdtar`, or `tar` and `unzip`.
+A file opens in the default program for its type (`~/.config/mimeapps.list`), else in an installed program whose menu entry says that it opens the type (`MimeType=`). Open With > Other Program sets another default. Archives are unpacked with `bsdtar`, or `tar` and `unzip`. Compress packs the selected files and folders into a `.zip` or a `.tar.gz` in the open folder, without another program; links stay links, permissions and dates are kept.
 
 View > Columns, or a right click on the head of the list, chooses the columns: size, type, modified, created, owner, permissions; a click on one sorts by it. A narrow pane leaves out those that do not fit. View > Group By puts headings between the entries: type, date, size or first letter, in both views. Both are kept in `~/.config/rivet-fm/view.json`.
 

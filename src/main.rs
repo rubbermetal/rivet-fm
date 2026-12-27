@@ -81,6 +81,7 @@ pub struct App {
     pub choices: Vec<Program>,     // all programs, for the dialog Open With
     pub always: bool,              // and its check box
     pub fitting: Option<(PathBuf, Vec<Program>)>, // see fitting()
+    pub format: parts::compress::Format, // of the last archive that was made
     pub unpacking: Vec<std::sync::mpsc::Receiver<Result<PathBuf, String>>>,
     tabs: Vec<tabs::Tab>,          // see tabs.rs
     tab: usize,                    // the open one
@@ -115,7 +116,7 @@ impl App {
     fn new(dir: PathBuf, ctx: &egui::Context) -> Self {
         let (shown, group_by) = groups::chosen();
         let mut app = App { dir, all: vec![], entries: vec![], groups: vec![], group_by, shown, selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), typed: None, search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, sweep: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), many: None, drives: Default::default(), bookmarks: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, format: Default::default(), unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, sweep: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), many: None, drives: Default::default(), bookmarks: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
         app.reload();
         app
     }

@@ -19,6 +19,8 @@ memchr = "2"
 calamine = { version = "0.41", features = ["chrono"] }
 cfb = "0.17"
 zip = { version = "9", default-features = false, features = ["deflate"] }
+tar = { version = "0.4", default-features = false }
+flate2 = "1"
 roxmltree = "0.20"
 pdf-extract = "0.12"
 libc = "0.2"

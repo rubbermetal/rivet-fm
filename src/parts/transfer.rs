@@ -115,7 +115,7 @@ pub fn move_as(source: &Path, dir: &Path, name: &str) -> io::Result<PathBuf> {
 }
 
 /// Adds the size of an entry, with everything inside, to what there is to do.
-fn measure(path: &Path, progress: &Progress) {
+pub fn measure(path: &Path, progress: &Progress) {
     if progress.stopped() { return; }
     let Ok(info) = path.symlink_metadata() else { return };
     if info.is_dir() { for item in fs::read_dir(path).into_iter().flatten().flatten() { measure(&item.path(), progress); } }
@@ -204,7 +204,7 @@ pub fn free_name(dir: &Path, name: &str) -> PathBuf {
 }
 
 /// "notes.txt" -> ("notes", ".txt"). A name that is only an extension, such as ".bashrc", is numbered as a whole.
-fn split(name: &str) -> (&str, &str) {
+pub fn split(name: &str) -> (&str, &str) {
     match name.rfind('.') {
         Some(i) if i > 0 => (&name[..i], &name[i..]),
         _ => (name, ""),
