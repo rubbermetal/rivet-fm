@@ -10,6 +10,33 @@ files --type a.php    # its type and the programs for it, the default first
 ./install.sh          # builds it, installs ~/.local/bin/files and the menu entry
 ```
 
+## Requirements
+
+Build it on the machine that runs it: a program built on a newer Linux may not start on an older one.
+
+| To build | |
+|---|---|
+| Rust with Cargo | 1.88 or newer (made with 1.97) |
+| C compiler | `gcc` or `clang`, for linking |
+| Internet | the first time; Cargo gets the Rust libraries, exact versions in `Cargo.lock` |
+
+| To run | |
+|---|---|
+| Linux with X11 | an X server or XWayland; OpenGL through EGL or GLX (Mesa or the NVIDIA driver) |
+| X libraries | libX11, libX11-xcb, libxcb, libXcursor, libXi, libxkbcommon, libxkbcommon-x11, xkeyboard-config |
+| shared-mime-info | the types of files (`/usr/share/mime`) |
+| util-linux | `lsblk`, `findmnt`, `mount`, `umount`: the drives |
+
+| Optional | |
+|---|---|
+| `bsdtar` (libarchive), or `tar` and `unzip` | unpacking archives |
+| udisks2, or `sudo` without a password with fstab or a `usb-automount@.service` | mounting and removing drives |
+| `st`, `xterm` or `$TERMINAL` | programs that run in a terminal |
+
+`test/try.sh` needs Docker and a sandbox image of its own, which is not part of this project.
+
+## Use
+
 | Keys | |
 |---|---|
 | Arrows, Home, End, Page Up, Page Down | move; with Shift: select |
