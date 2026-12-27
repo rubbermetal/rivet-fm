@@ -94,6 +94,7 @@ impl App {
                 if item(ui, self.above().is_some(), "Up", "Alt+Up") { self.up(); }
                 if item(ui, true, "Home", "Alt+Home") { self.go(crate::home()); }
                 ui.separator();
+                if item(ui, true, "Type an Address", "Ctrl+L") { self.type_address(); }
                 if item(ui, !self.in_trash(), "Bookmark This Folder", "Ctrl+D") { self.add_bookmark(&self.dir.clone()); }
             });
         });
@@ -118,7 +119,10 @@ impl App {
                 let across = |x: f32| [(x, -0.9), (x, 0.9)];
                 if arrow(ui, true, self.icon_view, "Icons", &[lines(-0.9), lines(0.0), lines(0.9), across(-0.9), across(0.0), across(0.9)]) { self.icon_view = true; self.scroll = true; }
                 ui.add_space(6.0);
-                let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::hover());
+                if self.typed.is_some() { return self.address_field(ui); }
+                // The steps lie on top of it and take their own clicks.
+                let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
+                if r.on_hover_cursor(egui::CursorIcon::Text).clicked() { self.type_address(); }
                 ui.painter().rect_filled(rect, 4.0, ui.visuals().extreme_bg_color);
                 let inner = rect.shrink2(vec2(6.0, 0.0));
                 ui.scope_builder(egui::UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)), |ui| {
@@ -141,7 +145,7 @@ impl App {
             let name = step.file_name().map_or("/".into(), |n| n.to_string_lossy().into_owned());
             let r = ui.add(Button::new(name).frame_when_inactive(false));
             self.drop_here(r.interact_rect, &step);
-            if r.middle_clicked() { self.open_tab(step, false); } else if r.clicked() && step != self.dir { self.go(step); }
+            if r.middle_clicked() { self.open_tab(step, false); } else if r.clicked() { if step == self.dir { self.type_address(); } else { self.go(step); } }
         }
     }
 

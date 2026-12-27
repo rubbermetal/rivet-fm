@@ -1,5 +1,6 @@
 //! A file manager. Usage: rivet-fm [FOLDER]; rivet-fm --type FILE tells its type and the programs for it, the default first
-//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. trash_view.rs: the trash. jobs.rs: copying in the background. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
+//! main.rs: state, keys and window. menu.rs: menus and address bar. address.rs: typing an address. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. trash_view.rs: the trash. jobs.rs: copying in the background. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
+mod address;
 mod details;
 mod drag;
 mod drag_out;
@@ -68,6 +69,7 @@ pub struct App {
     pub descending: bool,
     pub show_hidden: bool,
     pub filter: String,
+    typed: Option<address::Typed>, // while an address is being typed
     pub search: Option<search::Search>, // while its bar is open, the list shows what it found
     pub status: String,            // the message in the bottom line
     pub dialog: Option<Dialog>,
@@ -107,7 +109,7 @@ pub struct App {
 
 impl App {
     fn new(dir: PathBuf, ctx: &egui::Context) -> Self {
-        let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
+        let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), typed: None, search: None,
             status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), many: None, drives: Default::default(), bookmarks: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
         app.reload();
         app
@@ -245,6 +247,7 @@ impl App {
             // With Shift first: Ctrl+F fits Ctrl+Shift+F too.
             if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL | Modifiers::SHIFT, Key::F)) { self.open_search(true); }
             if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::F)) { self.open_search(false); }
+            if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::L) || i.consume_key(Modifiers::ALT, Key::D)) { self.type_address(); }
         }
         if self.dialog.is_none() { self.tab_keys(ctx); }
         if self.dialog.is_some() || ctx.wants_keyboard_input() {

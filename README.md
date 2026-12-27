@@ -47,6 +47,7 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 | Ctrl+C, Ctrl+X, Ctrl+V | copy, cut, paste (never overwrites: `a (2).txt`) |
 | Ctrl+Z | undo the last move, rename, delete or change of permissions, then the one before it, until the program closes |
 | Ctrl+A, Ctrl+Shift+A | select all, invert |
+| Ctrl+L, Alt+D, a click in the address bar | type an address: `/etc`, `~/Pictures`, `../Docs`, or paste a path or `file://` link; Tab fills in, the arrows choose. The address of a file shows it in its folder |
 | Ctrl+D | put the open folder in the bookmarks |
 | Ctrl+F, Ctrl+Shift+F | search in the open folder and everything inside it: names; words inside text files, PDF, Word, Excel, PowerPoint and OpenDocument (`"feed water" pump`: quotes keep words together). Not read: scanned pages without text, documents with a password |
 | Ctrl+T, Ctrl+W | new tab, close tab |
@@ -73,7 +74,7 @@ Drives, in the left column, shows the mounted drives with how full they are, and
 
 ## Source
 
-`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs`, `contents.rs`, `documents.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo · `jobs.rs` copying in the background · `bookmarks.rs` bookmarks · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
+`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `address.rs` typing an address · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs`, `contents.rs`, `documents.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo · `jobs.rs` copying in the background · `bookmarks.rs` bookmarks · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
 
 ## Test
 
