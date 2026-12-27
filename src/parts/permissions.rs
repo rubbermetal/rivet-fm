@@ -1,7 +1,7 @@
 //! Permissions of several entries at once, and of everything inside folders: files and folders apart, and only the bits that were
 //! touched change. A bit that some have and others have not shows a line. Links are never followed.
 use super::{Part, open_dialog};
-use crate::{App, list::human_size, parts::transfer::count};
+use crate::{App, list::human_size, parts::transfer::count, undo::Was};
 use eframe::egui::{self, Checkbox, Context, RichText, Ui};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -118,19 +118,21 @@ impl Permissions {
     pub fn apply(self, app: &mut App, paths: Vec<PathBuf>) -> bool {
         if !self.change.iter().any(|c| c.any()) { return false; }
         let (change, inside) = (self.change, self.inside);
+        let undo = app.undo.clone();
         app.side_job("Changing the permissions", move || {
-            let mut work = Work { change, inside, home: crate::home(), changed: 0, failed: vec![], spared: false };
+            let mut work = Work { change, inside, home: crate::home(), changed: vec![], failed: vec![], spared: false };
             for path in &paths { work.set(path, true); }
-            let mut text = format!("Changed the permissions of {}", count(work.changed));
+            let mut text = format!("Changed the permissions of {}", count(work.changed.len()));
             if work.spared { text += "; ~/.ssh left as it was"; }
             if let Some(first) = work.failed.first() { text += &format!("; {} failed: {first}", count(work.failed.len())); }
+            if !work.changed.is_empty() && let Ok(mut u) = undo.lock() { *u = work.changed; }
             text
         });
         true
     }
 }
 
-struct Work { change: [Change; 2], inside: bool, home: PathBuf, changed: usize, failed: Vec<String>, spared: bool }
+struct Work { change: [Change; 2], inside: bool, home: PathBuf, changed: Vec<Was>, failed: Vec<String>, spared: bool }
 
 impl Work {
     fn set(&mut self, path: &Path, top: bool) {
@@ -150,7 +152,7 @@ impl Work {
             }
         }
         if now != new && !self.write(path, new) { return; }
-        if old != new { self.changed += 1; }
+        if old != new { self.changed.push(Was::new(path, &info, new)); }
     }
 
     fn write(&mut self, path: &Path, mode: u32) -> bool {

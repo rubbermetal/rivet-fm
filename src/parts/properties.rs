@@ -88,8 +88,12 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         }
     }
     if edit.mode != info.mode {
+        let before = path.metadata();
         match std::fs::set_permissions(&path, PermissionsExt::from_mode(edit.mode)) {
-            Ok(()) => changed.push("permissions changed".into()),
+            Ok(()) => {
+                changed.push("permissions changed".into());
+                if let (Ok(before), Ok(mut u)) = (before, app.undo.lock()) { *u = vec![crate::undo::Was::new(&path, &before, edit.mode)]; }
+            }
             Err(e) => { fail(app, format!("Cannot change the permissions: {e}")); app.permissions = inside; STATE.with(|s| *s.borrow_mut() = Some((path, info, edit))); return; }
         }
     }
