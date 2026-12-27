@@ -166,7 +166,7 @@ mod tests {
     use crate::jobs::Progress;
 
     fn place(root: &str, name: &str) -> PathBuf {
-        let dir = Path::new(root).join(format!("files-test-{}-{name}", std::process::id()));
+        let dir = Path::new(root).join(format!("rivet-test-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir

@@ -1,4 +1,4 @@
-//! A file manager. Usage: files [FOLDER]; files --type FILE tells its type and the programs for it, the default first
+//! A file manager. Usage: rivet-fm [FOLDER]; rivet-fm --type FILE tells its type and the programs for it, the default first
 //! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. trash_view.rs: the trash. jobs.rs: copying in the background. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
 mod details;
 mod drag;
@@ -373,7 +373,7 @@ fn main() -> eframe::Result {
     let dir = std::env::args_os().nth(1).or_else(|| std::env::var_os("HOME")).map(PathBuf::from).unwrap_or("/".into());
     let dir = dir.canonicalize().unwrap_or("/".into());
     let options = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([960.0, 620.0]).with_min_inner_size([640.0, 400.0]), ..Default::default() };
-    eframe::run_native("Files", options, Box::new(|cc| {
+    eframe::run_native("Rivet", options, Box::new(|cc| {
         cc.egui_ctx.set_theme(egui::Theme::Dark);
         cc.egui_ctx.all_styles_mut(|s| { s.spacing.item_spacing = [6.0, 4.0].into(); s.spacing.button_padding = [9.0, 4.0].into(); s.interaction.selectable_labels = false; });
         let mut app = App::new(dir, &cc.egui_ctx);

@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Files
+Name=Rivet
 GenericName=File Manager
 Comment=Browse and manage files and folders
-Exec=files
-Icon=files
+Exec=rivet-fm
+Icon=rivet-fm
 Categories=System;FileManager;

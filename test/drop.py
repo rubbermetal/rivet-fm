@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stands in for another program: drags files over the window of Files and drops them there (XDND, as every X program does it).
+"""Stands in for another program: drags files over the window of Rivet and drops them there (XDND, as every X program does it).
 
 Usage, as a step of try.sh:  'run python3 /src/test/drop.py 270,208 /tmp/other/x.txt [/tmp/other/y.txt ...]'
 With HOLD=1 it does not let go but leaves after a second, and PIC=/out/a.png takes a picture while it is over the window.

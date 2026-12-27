@@ -3,6 +3,6 @@
 set -e
 cd "$(dirname "$0")"
 cargo build --release -j 4
-install -Dm755 target/release/files ~/.local/bin/files
-install -Dm644 assets/files.desktop ~/.local/share/applications/files.desktop
-install -Dm644 assets/files.svg ~/.local/share/icons/hicolor/scalable/apps/files.svg
+install -Dm755 target/release/rivet-fm ~/.local/bin/rivet-fm
+install -Dm644 assets/rivet-fm.desktop ~/.local/share/applications/rivet-fm.desktop
+install -Dm644 assets/rivet-fm.svg ~/.local/share/icons/hicolor/scalable/apps/rivet-fm.svg

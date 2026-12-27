@@ -1,4 +1,4 @@
-//! Dragging out of the window, into another window of Files, a browser or any other program: the sending side of XDND.
+//! Dragging out of the window, into another window of Rivet, a browser or any other program: the sending side of XDND.
 //! The window library cannot do this, so a thread with its own connection to the X server follows the mouse while the button is
 //! down, talks to the window under it, and hands over the list of files when the button is let go there.
 use eframe::egui::Context;

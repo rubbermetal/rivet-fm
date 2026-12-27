@@ -1,13 +1,13 @@
-# Files
+# Rivet
 
 A file manager for Linux in Rust (egui).
 
 ```
-files                 # opens the home folder
-files ~/Downloads     # opens that folder
-files --drives        # the drives; files --mount sdb1, files --unmount sdb1
-files --type a.php    # its type and the programs for it, the default first
-./install.sh          # builds it, installs ~/.local/bin/files and the menu entry
+rivet-fm                 # opens the home folder
+rivet-fm ~/Downloads     # opens that folder
+rivet-fm --drives        # the drives; rivet-fm --mount sdb1, rivet-fm --unmount sdb1
+rivet-fm --type a.php    # its type and the programs for it, the default first
+./install.sh             # builds it, installs ~/.local/bin/rivet-fm and the menu entry
 ```
 
 ## Requirements
@@ -52,7 +52,7 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 | Ctrl+Tab, Ctrl+Shift+Tab (or Ctrl+Page Down, Page Up) | next tab, previous tab |
 | Middle click | on a folder: open it in a tab; on a tab: close it |
 | F3, Tab | split view, go to the other pane (F3 again closes the one not in use) |
-| Drag | onto a folder, a tab, the other pane, a place or a step of the address: asks to move or copy; Shift moves, Ctrl copies. Also into another window of Files, a browser's upload area or any other program that takes files, and from there |
+| Drag | onto a folder, a tab, the other pane, a place or a step of the address: asks to move or copy; Shift moves, Ctrl copies. Also into another window of Rivet, a browser's upload area or any other program that takes files, and from there |
 | F11 | details of what is selected, under the list or beside the icons |
 | F12 | previews of pictures (png, jpg, gif, webp, bmp, ico, tiff, svg) |
 | Ctrl+1, Ctrl+2 | icons, details |

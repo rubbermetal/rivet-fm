@@ -129,13 +129,13 @@ pub fn remove(drive: &Drive) -> Result<(), String> {
 
 fn renew(list: &Drives) { let new = read(); if let Ok(mut l) = list.lock() { *l = new; } }
 
-/// files --mount sdb1, files --unmount sdb1
+/// rivet-fm --mount sdb1, rivet-fm --unmount sdb1
 pub fn by_name(device: &str, on: bool) -> Result<String, String> {
-    let drive = read().into_iter().find(|d| d.device == device).ok_or_else(|| format!("{device}: no such drive, see files --drives"))?;
+    let drive = read().into_iter().find(|d| d.device == device).ok_or_else(|| format!("{device}: no such drive, see rivet-fm --drives"))?;
     if on { mount(&drive).map(|m| m.display().to_string()) } else { remove(&drive).map(|()| format!("{} can be unplugged now", drive.name)) }
 }
 
-/// files --drives
+/// rivet-fm --drives
 pub fn print() {
     for d in read() {
         println!("{}: {}, {}, {}, {}, {}", d.device, d.name, d.kind, human_size(d.size), d.mounts.first().map_or("not mounted".into(), |m| m.display().to_string()), if d.removable { "removable" } else { "fixed" });
