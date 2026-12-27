@@ -1,5 +1,5 @@
 //! A file manager. Usage: rivet-fm [FOLDER]; rivet-fm --type FILE tells its type and the programs for it, the default first
-//! main.rs: state, keys and window. menu.rs: menus and address bar. address.rs: typing an address. groups.rs: columns, sorting and groups. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. sweep.rs: selecting with a box. trash_view.rs: the trash. tree.rs: the folder tree. jobs.rs: copying in the background. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
+//! main.rs: state, keys and window. menu.rs: menus and address bar. address.rs: typing an address. groups.rs: columns, sorting and groups. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. sweep.rs: selecting with a box. trash_view.rs: the trash. tree.rs: the folder tree. terminal.rs: the terminal. jobs.rs: copying in the background. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
 mod address;
 mod details;
 mod drag;
@@ -19,6 +19,7 @@ mod documents;
 mod split;
 mod sweep;
 mod tabs;
+mod terminal;
 mod trash_view;
 mod tree;
 mod undo;
@@ -105,6 +106,7 @@ pub struct App {
     pub drives: drives::Drives,
     pub bookmarks: bookmarks::Bookmarks,
     pub tree: tree::Tree,
+    pub terminal: terminal::Terminal,
     pub details: bool, // the details panel is shown
     pub facts: Option<details::Facts>, // what it shows
     pub previews: previews::Previews,
@@ -118,7 +120,7 @@ impl App {
     fn new(dir: PathBuf, ctx: &egui::Context) -> Self {
         let (shown, group_by, tree) = groups::chosen();
         let mut app = App { dir, all: vec![], entries: vec![], groups: vec![], group_by, shown, selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), typed: None, search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, format: Default::default(), unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, sweep: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), many: None, drives: Default::default(), bookmarks: Default::default(), tree: tree::Tree::new(tree), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, format: Default::default(), unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, sweep: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), many: None, drives: Default::default(), bookmarks: Default::default(), tree: tree::Tree::new(tree), terminal: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
         app.reload();
         app
     }
@@ -244,6 +246,8 @@ impl App {
     }
 
     fn keys(&mut self, ctx: &egui::Context) {
+        if self.dialog.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::F4)) { return self.toggle_terminal(ctx); }
+        if self.in_terminal(ctx) { return; } // all other keys are for it
         if self.dialog.is_none() {
             // With Shift first: Ctrl+F fits Ctrl+Shift+F too.
             if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL | Modifiers::SHIFT, Key::F)) { self.open_search(true); }
@@ -333,6 +337,7 @@ impl eframe::App for App {
         self.follow_jobs(ctx);
         self.follow_side_jobs(ctx);
         if self.watch.changed() { self.reload(); }
+        self.follow_terminal(ctx);
         self.follow_drag(ctx);
         self.follow_sweep(ctx);
         if self.drag.is_none() && self.dropped.is_none() && self.sweep.is_none() && !self.closing {
@@ -360,6 +365,7 @@ impl eframe::App for App {
         if self.in_trash() {
             egui::TopBottomPanel::top("trash").frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(6.0)).show(ctx, |ui| self.trash_bar(ui));
         }
+        self.terminal_panel(ctx);
         self.details_panel(ctx);
         egui::CentralPanel::default().show(ctx, |ui| self.panes(ui));
         self.finish_drag(ctx);

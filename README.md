@@ -31,6 +31,7 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 |---|---|
 | `bsdtar` (libarchive), or `tar` and `unzip` | unpacking archives |
 | udisks2, or `sudo` without a password with fstab or a `usb-automount@.service` | mounting and removing drives |
+| `fc-match` (fontconfig) and a Nerd Font | signs of fancy prompts in the terminal |
 | `st`, `xterm` or `$TERMINAL` | programs that run in a terminal |
 
 `test/try.sh` needs Docker and a sandbox image of its own, which is not part of this project.
@@ -57,6 +58,8 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 | Drag from beside the names | selects with a box; with Shift: adds, with Ctrl: changes |
 | Drag | onto a folder, a tab, the other pane, a place or a step of the address: asks to move or copy; Shift moves, Ctrl copies. Also into another window of Rivet, a browser's upload area or any other program that takes files, and from there |
 | F7 | folder tree in the left column, off at first: a click goes to a folder, the arrow or a double click opens it up |
+| F4 | terminal under the list, in the open folder; F4 again hides it, what runs in it goes on |
+| Ctrl+Shift+C, Ctrl+Shift+V, Shift+Page Up | in the terminal: copy, paste, scroll back |
 | F11 | details of what is selected, under the list or beside the icons |
 | F12 | previews of pictures (png, jpg, gif, webp, bmp, ico, tiff, svg) |
 | Ctrl+1, Ctrl+2 | icons, details |
@@ -74,11 +77,13 @@ Properties of several entries, or of a folder with everything inside, change onl
 
 Bookmarks, in the left column, are changed with a right click and sorted by dragging. A folder that is renamed or moved here takes its bookmark along. They are kept in `~/.config/rivet-fm/bookmarks.json`.
 
+The terminal runs your own shell (`$SHELL`), on the engine of [Alacritty](https://alacritty.org), which is built in. Opened again, it goes to the open folder, unless a program runs in it; a right click has Go to Open Folder too. Closing the window asks first while a program runs.
+
 Drives, in the left column, shows the mounted drives with how full they are, and the ones that can be mounted with a click. Safely Remove unmounts everything on a USB drive or card, never by force. It uses udisks, or the `usb-automount` service with `sudo`. Drives that belong to the computer cannot be removed there.
 
 ## Source
 
-`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `address.rs` typing an address · `tree.rs` folder tree · `groups.rs` columns, sorting, groups · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs`, `contents.rs`, `documents.rs` search · `tabs.rs` tabs · `split.rs` split view · `sweep.rs` selecting with a box · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo · `jobs.rs` copying in the background · `bookmarks.rs` bookmarks · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
+`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `address.rs` typing an address · `tree.rs` folder tree · `terminal.rs` terminal · `groups.rs` columns, sorting, groups · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs`, `contents.rs`, `documents.rs` search · `tabs.rs` tabs · `split.rs` split view · `sweep.rs` selecting with a box · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo · `jobs.rs` copying in the background · `bookmarks.rs` bookmarks · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
 
 ## Test
 
