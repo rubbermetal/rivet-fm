@@ -1,6 +1,6 @@
 //! Properties: name, folder, type, size (folders: everything inside), modified, owner and permissions, which can be changed.
-use super::{Part, fail};
-use crate::{App, Dialog};
+use super::{Part, fail, permissions::{self, Found, Permissions}};
+use crate::{App, Dialog, list::human_size};
 use eframe::egui::{self, RichText};
 use std::cell::RefCell;
 use std::ffi::CString;
@@ -15,9 +15,6 @@ struct Info {
     is_folder: bool,
     kind: String,
     size: u64,
-    files: usize,
-    folders: usize,
-    links: usize,
     modified: String,
     owner: String,
     group: String,
@@ -40,18 +37,23 @@ thread_local! {
 }
 
 pub fn open(app: &mut App) {
+    if app.selected.len() > 1 { return permissions::open(app); }
     let Some(path) = app.selected.first().cloned() else { return };
     let info = read(&path);
+    if info.is_folder { app.permissions = Some(Permissions::new(vec![path.clone()])); }
     let edit = Edit { name: info.name.clone(), owner: info.owner.clone(), group: info.group.clone(), mode: info.mode };
     STATE.with(|s| *s.borrow_mut() = Some((path.clone(), info, edit)));
     app.dialog = Some(Dialog { part: Part::Properties, targets: vec![path], text: String::new(), error: String::new(), fresh: true });
 }
 
 pub fn show(app: &mut App, ctx: &egui::Context) {
+    if app.dialog.as_ref().is_some_and(|d| d.targets.len() > 1) { return permissions::show(app, ctx); }
     let Some(path) = app.dialog.as_ref().and_then(|d| d.targets.first().cloned()) else { close(app); return };
     let mut state = STATE.with(|s| s.borrow_mut().take()).unwrap_or_else(|| (path.clone(), read(&path), Edit { name: String::new(), owner: String::new(), group: String::new(), mode: 0 }));
     let info = state.1.clone();
     let error = app.dialog.as_ref().map_or(String::new(), |d| d.error.clone());
+    let mut inside = app.permissions.take();
+    let found = inside.as_ref().map(|p| p.found(ctx));
     let (mut done, mut cancel) = (false, false);
     let modal = egui::Modal::new("properties".into()).show(ctx, |ui| {
         ui.set_width(470.0);
@@ -62,39 +64,39 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                 ui.colored_label(ui.visuals().error_fg_color, &info.problem);
                 ui.add_space(6.0);
             }
-            general(ui, &info, &mut state.2);
+            general(ui, &info, found.as_ref(), &mut state.2);
             ui.add_space(8.0);
             ui.separator();
             ui.add_space(8.0);
-            permissions(ui, &mut state.2);
+            owner(ui, &mut state.2, &mut inside);
         });
         if !error.is_empty() { ui.colored_label(ui.visuals().error_fg_color, &error); }
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            done = ui.button("Apply").clicked();
+            done = ui.add_enabled(inside.as_ref().is_none_or(Permissions::ready), egui::Button::new("Apply")).clicked();
             cancel = ui.button("Close").clicked();
         });
     });
     if cancel || modal.should_close() { close(app); return; }
-    if !done { STATE.with(|s| *s.borrow_mut() = Some(state)); return; }
+    if !done { app.permissions = inside; STATE.with(|s| *s.borrow_mut() = Some(state)); return; }
     let (mut path, info, edit) = state;
     let mut changed = vec![];
     if edit.name != info.name {
         match rename(&path, &edit.name) {
             Ok(to) => { changed.push(format!("renamed to {}", file_name(&to))); app.renamed(&path, &to); path = to; }
-            Err(problem) => { fail(app, problem); STATE.with(|s| *s.borrow_mut() = Some((path, info, edit))); return; }
+            Err(problem) => { fail(app, problem); app.permissions = inside; STATE.with(|s| *s.borrow_mut() = Some((path, info, edit))); return; }
         }
     }
     if edit.mode != info.mode {
         match std::fs::set_permissions(&path, PermissionsExt::from_mode(edit.mode)) {
             Ok(()) => changed.push("permissions changed".into()),
-            Err(e) => { fail(app, format!("Cannot change the permissions: {e}")); STATE.with(|s| *s.borrow_mut() = Some((path, info, edit))); return; }
+            Err(e) => { fail(app, format!("Cannot change the permissions: {e}")); app.permissions = inside; STATE.with(|s| *s.borrow_mut() = Some((path, info, edit))); return; }
         }
     }
     if edit.owner != info.owner || edit.group != info.group {
         match chown(&path, &edit.owner, &edit.group) {
             Ok(()) => changed.push("owner changed".into()),
-            Err(problem) => { fail(app, problem); STATE.with(|s| *s.borrow_mut() = Some((path, info, edit))); return; }
+            Err(problem) => { fail(app, problem); app.permissions = inside; STATE.with(|s| *s.borrow_mut() = Some((path, info, edit))); return; }
         }
     }
     app.reload();
@@ -103,37 +105,40 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         true => format!("{}: nothing changed", info.name),
         false => format!("{}: {}", info.name, changed.join(", ")),
     };
+    if let Some(inside) = inside { inside.apply(app, vec![path]); }
     close(app);
 }
 
 fn close(app: &mut App) {
+    app.permissions = None;
     app.dialog = None;
     STATE.with(|s| *s.borrow_mut() = None);
 }
 
 /// Name, folder, type, size and when it was last changed.
-fn general(ui: &mut egui::Ui, info: &Info, edit: &mut Edit) {
+fn general(ui: &mut egui::Ui, info: &Info, found: Option<&Found>, edit: &mut Edit) {
     ui.strong("General");
     ui.add_space(4.0);
     egui::Grid::new("general").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
         row(ui, "Name", |ui| { ui.add(egui::TextEdit::singleline(&mut edit.name).desired_width(f32::INFINITY)); });
         row(ui, "Folder", |ui| { ui.label(info.folder.display().to_string()); });
         row(ui, "Type", |ui| { ui.label(&info.kind); });
-        row(ui, "Size", |ui| { ui.label(size_text(info)); });
+        row(ui, "Size", |ui| { ui.label(found.map_or_else(|| format!("{} ({} bytes)", human_size(info.size), info.size), permissions::inside_text)); });
         row(ui, "Modified", |ui| { ui.label(&info.modified); });
     });
 }
 
-/// The owner, the group and the permissions, which can be changed.
-fn permissions(ui: &mut egui::Ui, edit: &mut Edit) {
+/// The owner, the group and the permissions, which can be changed. A folder has more of them: permissions.rs.
+fn owner(ui: &mut egui::Ui, edit: &mut Edit, inside: &mut Option<Permissions>) {
     ui.strong("Permissions");
     ui.add_space(4.0);
     egui::Grid::new("owner").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
         row(ui, "Owner", |ui| { ui.add(egui::TextEdit::singleline(&mut edit.owner).desired_width(180.0)); });
         row(ui, "Group", |ui| { ui.add(egui::TextEdit::singleline(&mut edit.group).desired_width(180.0)); });
-        row(ui, "Mode", |ui| { ui.label(RichText::new(format!("{:04o}", edit.mode)).monospace()); });
+        if inside.is_none() { row(ui, "Mode", |ui| { ui.label(RichText::new(format!("{:04o}", edit.mode)).monospace()); }); }
     });
     ui.add_space(4.0);
+    if let Some(inside) = inside { return inside.show(ui); }
     egui::Grid::new("bits").num_columns(4).spacing([24.0, 4.0]).show(ui, |ui| {
         for name in ["", "Read", "Write", "Execute"] { ui.label(RichText::new(name).weak()); }
         ui.end_row();
@@ -164,46 +169,21 @@ fn bit(ui: &mut egui::Ui, edit: &mut Edit, mask: u32, shift: u32) {
 fn read(path: &Path) -> Info {
     let meta = match std::fs::symlink_metadata(path) {
         Ok(m) => m,
-        Err(e) => return Info { name: file_name(path), folder: folder(path), is_folder: false, kind: String::new(), size: 0, files: 0, folders: 0, links: 0,
+        Err(e) => return Info { name: file_name(path), folder: folder(path), is_folder: false, kind: String::new(), size: 0,
             modified: String::new(), owner: String::new(), group: String::new(), mode: 0, problem: format!("Cannot read {}: {e}", path.display()) },
     };
     let is_dir = meta.file_type().is_dir();
-    let mut info = Info {
+    Info {
         name: file_name(path),
         folder: folder(path),
         is_folder: is_dir,
         kind: type_of(path, &meta),
         size: meta.len(),
-        files: 0,
-        folders: 0,
-        links: 0,
         modified: chrono::DateTime::<chrono::Local>::from(meta.modified().unwrap_or_else(|_| std::time::SystemTime::now())).format("%Y-%m-%d %H:%M").to_string(),
         owner: user(meta.uid()),
         group: group(meta.gid()),
         mode: meta.mode() & 0o7777,
         problem: String::new(),
-    };
-    if is_dir {
-        info.size = 0;
-        count_dir(path, &mut info);
-    } else {
-        info.links = meta.nlink() as usize;
-    }
-    info
-}
-
-/// Walks a folder and counts what is inside. A link is counted as a link, not as what it points to.
-fn count_dir(path: &Path, info: &mut Info) {
-    let Ok(items) = std::fs::read_dir(path) else { info.problem = format!("Cannot read inside {}", path.display()); return };
-    for item in items.flatten() {
-        // symlink_metadata, so a link is counted as a link and not walked into.
-        let meta = match std::fs::symlink_metadata(item.path()) {
-            Ok(m) => m,
-            Err(_) => { info.files += 1; continue; }
-        };
-        if meta.file_type().is_symlink() { info.links += 1; }
-        else if meta.is_dir() { info.folders += 1; count_dir(&item.path(), info); }
-        else { info.files += 1; info.size += meta.len(); }
     }
 }
 
@@ -282,19 +262,4 @@ fn file_name(path: &Path) -> String {
 /// The folder an entry is in.
 fn folder(path: &Path) -> PathBuf {
     path.parent().map_or_else(|| PathBuf::from("/"), Path::to_path_buf)
-}
-
-/// The size line: a folder also says what is inside.
-fn size_text(info: &Info) -> String {
-    if !info.is_folder { return format!("{} ({} bytes)", human_size(info.size), info.size); }
-    let parts: Vec<String> = [(info.folders, "folder"), (info.files, "file"), (info.links, "link")].into_iter().filter(|(n, _)| *n > 0)
-        .map(|(n, what)| format!("{n} {what}{}", if n == 1 { "" } else { "s" })).collect();
-    format!("{} ({})", human_size(info.size), if parts.is_empty() { "empty".into() } else { parts.join(", ") })
-}
-
-/// "1.5 KB", as the list shows it.
-fn human_size(bytes: u64) -> String {
-    let (mut size, mut unit) = (bytes as f64, 0);
-    while size >= 1024.0 && unit < 4 { size /= 1024.0; unit += 1; }
-    if unit == 0 { format!("{bytes} B") } else { format!("{size:.1} {}", ["", "KB", "MB", "GB", "TB"][unit]) }
 }

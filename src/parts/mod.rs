@@ -5,6 +5,7 @@ mod delete;
 mod new_file;
 mod new_folder;
 mod open_with;
+pub mod permissions;
 mod properties;
 mod purge;
 mod rename;
@@ -50,10 +51,10 @@ impl Part {
         match self {
             // Search results come from many folders: there is no place to put something new.
             Part::NewFolder | Part::NewFile => app.search.is_none(),
-            Part::Rename | Part::Properties => app.selected.len() == 1,
+            Part::Rename => app.selected.len() == 1,
             Part::Restore | Part::Purge | Part::EmptyTrash => false,
             Part::OpenWith | Part::Unpack => app.selected.len() == 1 && app.selected[0].is_file(),
-            Part::Copy | Part::Cut | Part::Delete => !app.selected.is_empty(),
+            Part::Copy | Part::Cut | Part::Delete | Part::Properties => !app.selected.is_empty(),
             Part::Paste => app.search.is_none() && !app.clipboard.is_empty(),
         }
     }

@@ -83,7 +83,8 @@ pub struct App {
     mouse: Option<drag::Mouse>,
     watch: std::sync::Arc<watch::Watch>,
     pub jobs: Vec<jobs::Job>,      // copying and moving that goes on
-    trash_jobs: Vec<std::sync::mpsc::Receiver<String>>,
+    side_jobs: Vec<std::sync::mpsc::Receiver<String>>, // short work on threads, each ends with a line for the bottom
+    pub permissions: Option<parts::permissions::Permissions>, // in the open Properties
     closing: bool,                 // the window closes when they are done
     back: Vec<PathBuf>,
     forward: Vec<PathBuf>,
@@ -92,7 +93,7 @@ pub struct App {
 impl App {
     fn new(dir: PathBuf) -> Self {
         let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], trash_jobs: vec![], closing: false, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, closing: false, back: vec![], forward: vec![] };
         app.reload();
         app
     }
@@ -297,7 +298,7 @@ impl eframe::App for App {
         self.with_other(|app| app.take_found(ctx));
         parts::unpack::finished(self);
         self.follow_jobs(ctx);
-        self.follow_trash(ctx);
+        self.follow_side_jobs(ctx);
         if self.watch.changed() { self.reload(); }
         self.follow_drag(ctx);
         if self.drag.is_none() && self.dropped.is_none() && !self.closing {

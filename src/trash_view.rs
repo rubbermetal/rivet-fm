@@ -63,19 +63,19 @@ fn purge(thing: &Path) -> Result<(), String> {
 impl App {
     pub fn in_trash(&self) -> bool { self.dir == Path::new(TRASH) }
 
-    /// Runs on a thread of its own; follow_trash() shows what came out.
-    fn trash_job(&mut self, doing: &str, work: impl FnOnce() -> String + Send + 'static) {
+    /// Runs on a thread of its own; follow_side_jobs() shows what came out.
+    pub fn side_job(&mut self, doing: &str, work: impl FnOnce() -> String + Send + 'static) {
         let (out, news) = mpsc::channel();
         std::thread::spawn(move || { let _ = out.send(work()); });
         self.status = doing.into();
-        self.trash_jobs.push(news);
+        self.side_jobs.push(news);
     }
 
     /// Puts the selected things back where they were; when the name is taken there, as "a (2).txt".
     pub fn restore_selected(&mut self) {
         let things: Vec<(PathBuf, PathBuf, String)> = self.all.iter().filter(|e| self.selected.contains(&e.path)).filter_map(|e| Some((e.path.clone(), e.from.clone()?, e.name.clone()))).collect();
         if things.is_empty() { return; }
-        self.trash_job("Restoring", move || {
+        self.side_job("Restoring", move || {
             let (mut done, mut failed) = (vec![], vec![]);
             for (thing, dir, name) in &things {
                 match restore(thing, dir, name) { Ok(to) => done.push(to), Err(e) => failed.push(format!("{name}: {e}")) }
@@ -86,20 +86,20 @@ impl App {
     }
 
     pub fn purge(&mut self, things: Vec<PathBuf>) {
-        self.trash_job("Deleting", move || {
+        self.side_job("Deleting", move || {
             let failed: Vec<String> = things.iter().filter_map(|t| purge(t).err().map(|e| format!("{}: {e}", t.file_name().unwrap_or_default().to_string_lossy()))).collect();
             format!("Deleted {} for good{}", count(things.len() - failed.len()), problems(&failed))
         });
     }
 
-    pub fn follow_trash(&mut self, ctx: &Context) {
+    pub fn follow_side_jobs(&mut self, ctx: &Context) {
         let mut ended = vec![];
-        self.trash_jobs.retain(|news| match news.try_recv() {
+        self.side_jobs.retain(|news| match news.try_recv() {
             Err(mpsc::TryRecvError::Empty) => true,
             result => { ended.push(result.unwrap_or_else(|_| "It broke off".into())); false }
         });
         for text in ended { self.reload(); self.status = text; }
-        if !self.trash_jobs.is_empty() { ctx.request_repaint_after(Duration::from_millis(80)); }
+        if !self.side_jobs.is_empty() { ctx.request_repaint_after(Duration::from_millis(80)); }
     }
 
     pub fn trash_bar(&mut self, ui: &mut egui::Ui) {

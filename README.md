@@ -33,6 +33,8 @@ Copying and moving go on in the background, with the progress and a Cancel butto
 
 Trash, in the left column, shows what was deleted, from where and when, on every drive. Restore puts it back, under a new name when the old one is taken; Delete For Good and Empty Trash ask first.
 
+Properties of several entries, or of a folder with everything inside, change only the permission bits that are touched, for files and folders apart. `~/.ssh` is left out unless it is chosen by itself.
+
 ## Source
 
 `src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `search.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `jobs.rs` copying in the background · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
