@@ -6,7 +6,7 @@ mod new_file;
 mod new_folder;
 mod open_with;
 pub mod permissions;
-mod properties;
+pub mod properties;
 mod purge;
 mod rename;
 pub mod transfer;

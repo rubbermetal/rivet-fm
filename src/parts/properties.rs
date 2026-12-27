@@ -239,16 +239,16 @@ fn id(name: &str, all: Vec<(String, u32)>) -> Option<u32> {
 }
 
 /// The name of a user number, or the number itself when the machine does not know it.
-fn user(id: u32) -> String {
+pub fn user(id: u32) -> String {
     users().iter().find(|(_, n)| *n == id).map_or(id.to_string(), |(name, _)| name.clone())
 }
 
-fn group(id: u32) -> String {
+pub fn group(id: u32) -> String {
     groups().iter().find(|(_, n)| *n == id).map_or(id.to_string(), |(name, _)| name.clone())
 }
 
 /// What kind of entry it is.
-fn type_of(path: &Path, meta: &std::fs::Metadata) -> String {
+pub fn type_of(path: &Path, meta: &std::fs::Metadata) -> String {
     let kind = meta.file_type();
     if kind.is_symlink() { return format!("Symbolic link to {}", std::fs::read_link(path).map_or(String::new(), |t| t.display().to_string())); }
     if kind.is_dir() { return "Folder".into(); }

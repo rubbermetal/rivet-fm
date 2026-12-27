@@ -1,5 +1,6 @@
 //! A file manager. Usage: files [FOLDER]; files --type FILE tells its type and the programs for it, the default first
 //! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. trash_view.rs: the trash. jobs.rs: copying in the background. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
+mod details;
 mod drag;
 mod drag_out;
 mod icons;
@@ -86,6 +87,8 @@ pub struct App {
     pub jobs: Vec<jobs::Job>,      // copying and moving that goes on
     side_jobs: Vec<std::sync::mpsc::Receiver<String>>, // short work on threads, each ends with a line for the bottom
     pub undo: undo::Undo,
+    pub details: bool, // the details panel is shown
+    pub facts: Option<details::Facts>, // what it shows
     pub permissions: Option<parts::permissions::Permissions>, // in the open Properties
     closing: bool,                 // the window closes when they are done
     back: Vec<PathBuf>,
@@ -95,7 +98,7 @@ pub struct App {
 impl App {
     fn new(dir: PathBuf) -> Self {
         let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), closing: false, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), details: true, facts: None, closing: false, back: vec![], forward: vec![] };
         app.reload();
         app
     }
@@ -104,6 +107,7 @@ impl App {
     pub fn reload(&mut self) {
         self.watch.set(std::iter::once(&self.dir).chain(self.other.as_ref().map(|o| &o.dir)).map(|d| if d.is_absolute() { d.clone() } else { trash_view::home_files() }).collect());
         self.read();
+        self.facts = None;
         self.with_other(App::read); // the change may be in both panes
     }
 
@@ -263,6 +267,7 @@ impl App {
         if pressed(Modifiers::CTRL, Key::Num2) { self.icon_view = false; self.scroll = true; }
         if pressed(Modifiers::NONE, Key::Backspace) { self.up(); }
         if pressed(Modifiers::NONE, Key::F3) { self.toggle_split(); }
+        if pressed(Modifiers::NONE, Key::F11) { self.details = !self.details; }
         if pressed(Modifiers::NONE, Key::F5) { self.reload(); }
         // An open menu takes Escape itself.
         if !egui::Popup::is_any_open(ctx) && pressed(Modifiers::NONE, Key::Escape) { if self.selected.is_empty() { self.close_search(); } else { self.selected.clear(); } }
@@ -327,6 +332,7 @@ impl eframe::App for App {
         if self.in_trash() {
             egui::TopBottomPanel::top("trash").frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(6.0)).show(ctx, |ui| self.trash_bar(ui));
         }
+        self.details_panel(ctx);
         egui::CentralPanel::default().show(ctx, |ui| self.panes(ui));
         self.finish_drag(ctx);
         self.closing_dialog(ctx);
