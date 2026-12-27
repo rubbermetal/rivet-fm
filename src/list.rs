@@ -89,7 +89,7 @@ impl App {
         if is_dir { self.drop_here(r.interact_rect, &path); }
         if r.drag_started_by(egui::PointerButton::Primary) {
             if !self.selected.contains(&path) { self.mark(i, Default::default()); }
-            self.start_drag();
+            self.start_drag(&r.ctx);
         }
         if r.clicked() { self.mark(i, r.ctx.input(|i| i.modifiers)); }
         if r.secondary_clicked() && !self.selected.contains(&path) { self.mark(i, Default::default()); }

@@ -1,11 +1,12 @@
-//! Dragging entries: onto a folder, a pane, a tab, a place or a step of the address, and from other programs into the window.
+//! Dragging entries: onto a folder, a pane, a tab, a place or a step of the address, and from other programs into the window. drag_out.rs is for the way out.
 //! Whatever can take them calls drop_here() while it is drawn; the last one under the mouse wins, so a folder wins from its pane.
-use crate::{App, menu::item, parts::transfer};
+use crate::{App, drag_out::{self, Out}, menu::item, parts::transfer};
 use eframe::egui::{self, Align2, Context, CursorIcon, FontId, Id, Key, LayerId, Modifiers, Order, Pos2, Rect, Stroke, StrokeKind, vec2};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, atomic::Ordering::Relaxed};
 use std::time::Duration;
-use x11rb::{protocol::xproto::ConnectionExt, rust_connection::RustConnection};
+use x11rb::{connection::Connection, protocol::xproto::ConnectionExt, rust_connection::RustConnection};
 
 /// What is being dragged.
 pub struct Drag {
@@ -13,6 +14,7 @@ pub struct Drag {
     outside: bool,     // it comes from another program
     at: Option<Pos2>,
     over: Option<(PathBuf, Rect)>, // the folder that would get it now
+    out: Option<Arc<Out>>, // follows it outside the window
 }
 
 /// What was let go over a folder and waits for the choice in the menu.
@@ -24,44 +26,53 @@ pub struct Dropped {
 }
 
 /// Asks the X server where the mouse is: during a drag from another program the window gets no mouse events.
-pub struct Mouse { x: RustConnection, window: u32 }
+pub struct Mouse { x: RustConnection, root: u32, window: u32 }
 
 impl Mouse {
     pub fn new(window: &impl HasWindowHandle) -> Option<Mouse> {
         let window = match window.window_handle().ok()?.as_raw() { RawWindowHandle::Xlib(w) => w.window as u32, RawWindowHandle::Xcb(w) => w.window.get(), _ => return None };
-        Some(Mouse { x: x11rb::connect(None).ok()?.0, window })
+        let (x, screen) = x11rb::connect(None).ok()?;
+        Some(Mouse { root: x.setup().roots[screen].root, x, window })
     }
 
     fn at(&self, ctx: &Context) -> Option<Pos2> {
         let p = self.x.query_pointer(self.window).ok()?.reply().ok()?;
         Some((vec2(p.win_x as f32, p.win_y as f32) / ctx.pixels_per_point()).to_pos2())
     }
+
+    /// Whether it is over this window, and not over another one that covers it.
+    fn inside(&self) -> bool { drag_out::under_mouse(&self.x, self.root).is_none_or(|(_, windows)| windows.contains(&self.window)) }
 }
 
 impl App {
     /// The selected entries go with the mouse.
-    pub fn start_drag(&mut self) {
-        self.drag = Some(Drag { paths: self.selected.clone(), outside: false, at: None, over: None });
+    pub fn start_drag(&mut self, ctx: &Context) {
+        let out = self.mouse.as_ref().map(|m| drag_out::start(&self.selected, m.window, ctx));
+        self.drag = Some(Drag { paths: self.selected.clone(), outside: false, at: None, over: None, out });
     }
 
     /// Call it before anything is drawn.
     pub fn follow_drag(&mut self, ctx: &Context) {
         let paths = |files: Vec<Option<PathBuf>>| files.into_iter().flatten().collect::<Vec<_>>();
         let (hovered, dropped) = ctx.input(|i| (paths(i.raw.hovered_files.iter().map(|f| f.path.clone()).collect()), paths(i.raw.dropped_files.iter().map(|f| f.path.clone()).collect())));
-        if self.dialog.is_some() { self.drag = None; return; }
+        if self.dialog.is_some() { return self.cancel_drag(); }
         let outside = if dropped.is_empty() { hovered } else { dropped };
         if !outside.is_empty() {
             self.dropped = None;
-            self.drag = Some(Drag { paths: outside, outside: true, at: self.mouse.as_ref().and_then(|m| m.at(ctx)), over: None });
+            self.drag = Some(Drag { paths: outside, outside: true, at: self.mouse.as_ref().and_then(|m| m.at(ctx)), over: None, out: None });
             ctx.request_repaint_after(Duration::from_millis(30));
         } else if self.drag.as_ref().is_some_and(|d| d.outside) { self.drag = None; }
         if let Some(d) = &mut self.drag {
             d.over = None;
-            if !d.outside { d.at = ctx.input(|i| i.pointer.latest_pos()); }
+            if !d.outside { d.at = if self.mouse.as_ref().is_none_or(Mouse::inside) { ctx.input(|i| i.pointer.latest_pos()) } else { None }; }
             // Without a place, as when the X server does not tell, the open folder gets it.
             else if d.at.is_none() { d.over = Some((self.dir.clone(), Rect::NOTHING)); }
-            if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) { self.drag = None; }
+            if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) { self.cancel_drag(); }
         }
+    }
+
+    fn cancel_drag(&mut self) {
+        if let Some(out) = self.drag.take().and_then(|d| d.out) { out.cancel.store(true, Relaxed); }
     }
 
     /// `rect` stands for the folder `dir`: what is let go there goes into it.
@@ -90,7 +101,7 @@ impl App {
                 painter.rect(place, 4.0, v.window_fill, v.window_stroke, StrokeKind::Inside);
                 painter.galley(place.min + vec2(8.0, 4.0), text, v.strong_text_color());
             }
-            ctx.set_cursor_icon(if d.over.is_some() { CursorIcon::Grabbing } else { CursorIcon::NoDrop });
+            ctx.set_cursor_icon(if d.over.is_some() || d.out.as_ref().is_some_and(|o| o.taken.load(Relaxed)) { CursorIcon::Grabbing } else { CursorIcon::NoDrop });
             return;
         }
         let Some(d) = self.drag.take() else { return };

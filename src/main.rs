@@ -1,6 +1,7 @@
 //! A file manager. Usage: files [FOLDER]; files --type FILE tells its type and the programs for it, the default first
-//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs: dragging. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
+//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
 mod drag;
+mod drag_out;
 mod icons;
 mod list;
 mod menu;
@@ -9,6 +10,7 @@ mod programs;
 mod search;
 mod split;
 mod tabs;
+mod watch;
 
 use eframe::egui::{self, Key, Modifiers, RichText};
 use parts::Part;
@@ -76,6 +78,7 @@ pub struct App {
     drag: Option<drag::Drag>,      // see drag.rs
     dropped: Option<drag::Dropped>,
     mouse: Option<drag::Mouse>,
+    watch: std::sync::Arc<watch::Watch>,
     back: Vec<PathBuf>,
     forward: Vec<PathBuf>,
 }
@@ -83,13 +86,14 @@ pub struct App {
 impl App {
     fn new(dir: PathBuf) -> Self {
         let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), back: vec![], forward: vec![] };
         app.reload();
         app
     }
 
     /// Reads the folder again. Call it after every change on the disk. Entries that are gone are no longer selected.
     pub fn reload(&mut self) {
+        self.watch.set(std::iter::once(&self.dir).chain(self.other.as_ref().map(|o| &o.dir)).cloned().collect());
         self.read();
         self.with_other(App::read); // the change may be in both panes
     }
@@ -278,6 +282,7 @@ impl eframe::App for App {
         self.take_found(ctx);
         self.with_other(|app| app.take_found(ctx));
         parts::unpack::finished(self);
+        if self.watch.changed() { self.reload(); }
         self.follow_drag(ctx);
         if self.drag.is_none() && self.dropped.is_none() {
             self.choose_pane(ctx);
@@ -324,6 +329,7 @@ fn main() -> eframe::Result {
         cc.egui_ctx.all_styles_mut(|s| { s.spacing.item_spacing = [6.0, 4.0].into(); s.spacing.button_padding = [9.0, 4.0].into(); s.interaction.selectable_labels = false; });
         let mut app = App::new(dir);
         app.mouse = drag::Mouse::new(cc);
+        app.watch.start(&cc.egui_ctx);
         Ok(Box::new(app))
     }))
 }
