@@ -2,6 +2,9 @@
 name = "rivet-fm"
 version = "0.1.0"
 edition = "2024"
+license = "GPL-3.0-or-later"
+description = "Rivet, a file manager for Linux"
+repository = "https://github.com/rubbermetal/rivet-fm"
 
 [dependencies]
 eframe = "0.33"

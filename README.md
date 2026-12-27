@@ -79,3 +79,7 @@ Drives, in the left column, shows the mounted drives with how full they are, and
 ```
 test/try.sh 'click a.txt' 'key F2' 'type c' 'key Return' 'run ls /tmp/demo' read
 ```
+
+## License
+
+GPL-3.0-or-later, see `LICENSE`. Copyright 2026 Clay Grace.
