@@ -1,11 +1,12 @@
 //! A file manager. Usage: files [FOLDER]; files --type FILE tells its type and the programs for it, the default first
-//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
+//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
 mod icons;
 mod list;
 mod menu;
 mod parts;
 mod programs;
 mod search;
+mod split;
 mod tabs;
 
 use eframe::egui::{self, Key, Modifiers, RichText};
@@ -65,6 +66,12 @@ pub struct App {
     tabs: Vec<tabs::Tab>,          // see tabs.rs
     tab: usize,                    // the open one
     tab_seen: Option<(u64, usize)>, // the open tab and the number of tabs when it was last brought into view
+    made: u64,                     // the last number given to a tab or pane
+    pane: u64,                     // the number of the pane in use
+    other: Option<Box<tabs::Tab>>, // the other pane of a split view, see split.rs
+    right: bool,                   // the pane in use is the right one
+    share: f32,                    // how much of the width the left one has
+    other_area: Option<egui::Rect>, // where the other one is
     back: Vec<PathBuf>,
     forward: Vec<PathBuf>,
 }
@@ -72,13 +79,18 @@ pub struct App {
 impl App {
     fn new(dir: PathBuf) -> Self {
         let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, back: vec![], forward: vec![] };
         app.reload();
         app
     }
 
     /// Reads the folder again. Call it after every change on the disk. Entries that are gone are no longer selected.
     pub fn reload(&mut self) {
+        self.read();
+        self.with_other(App::read); // the change may be in both panes
+    }
+
+    fn read(&mut self) {
         self.fitting = None;
         if let Some(s) = &mut self.search {
             s.found = s.found.iter().filter_map(|e| list::entry(&e.path)).collect();
@@ -225,6 +237,7 @@ impl App {
         if pressed(Modifiers::CTRL, Key::Num1) { self.icon_view = true; self.scroll = true; }
         if pressed(Modifiers::CTRL, Key::Num2) { self.icon_view = false; self.scroll = true; }
         if pressed(Modifiers::NONE, Key::Backspace) { self.up(); }
+        if pressed(Modifiers::NONE, Key::F3) { self.toggle_split(); }
         if pressed(Modifiers::NONE, Key::F5) { self.reload(); }
         if pressed(Modifiers::NONE, Key::Escape) { if self.selected.is_empty() { self.close_search(); } else { self.selected.clear(); } }
         if pressed(Modifiers::NONE, Key::Enter) && let [one] = &self.selected[..] { self.open_entry(one.clone()); }
@@ -258,7 +271,9 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         self.take_found(ctx);
+        self.with_other(|app| app.take_found(ctx));
         parts::unpack::finished(self);
+        self.choose_pane(ctx);
         self.keys(ctx);
         egui::TopBottomPanel::top("menu").show(ctx, |ui| self.menu_bar(ui));
         if self.tabs.len() > 1 { egui::TopBottomPanel::top("tabs").show(ctx, |ui| self.tab_bar(ui)); }
@@ -274,7 +289,7 @@ impl eframe::App for App {
             });
         });
         egui::SidePanel::left("places").default_width(150.0).show(ctx, |ui| self.places(ui));
-        egui::CentralPanel::default().show(ctx, |ui| ui.push_id(self.tab_id(), |ui| if self.icon_view { self.icons(ui) } else { self.list(ui) }));
+        egui::CentralPanel::default().show(ctx, |ui| self.panes(ui));
         if let Some(part) = self.dialog.as_ref().map(|d| d.part) { part.show(self, ctx); }
     }
 }

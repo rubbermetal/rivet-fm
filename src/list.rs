@@ -37,13 +37,17 @@ impl App {
         let (mut opened, mut sort) = (None, None);
         self.empty_space(ui);
         (self.columns, self.page) = (1, ((ui.available_height() - 30.0) / 30.0).max(1.0) as usize);
+        // A narrow pane has no room for everything.
+        let width = ui.available_width();
+        let (size, modified) = if width < 480.0 { (72.0, 116.0) } else { (90.0, 140.0) };
+        let dated = width >= 350.0;
         let mut table = TableBuilder::new(ui);
         if self.scroll && let Some(i) = self.cursor { table = table.scroll_to_row(i, None); }
         self.scroll = false;
         table.striped(true).sense(Sense::click()).auto_shrink(false).cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-            .column(Column::remainder().at_least(180.0).clip(true)).column(Column::exact(90.0)).column(Column::exact(140.0))
+            .column(Column::remainder().at_least(100.0).clip(true)).column(Column::exact(size)).columns(Column::exact(modified), dated as usize)
             .header(26.0, |mut header| {
-                for (title, by) in [("Name", Sort::Name), ("Size", Sort::Size), ("Modified", Sort::Modified)] {
+                for (title, by) in [("Name", Sort::Name), ("Size", Sort::Size), ("Modified", Sort::Modified)].into_iter().take(2 + dated as usize) {
                     header.col(|ui| {
                         let mark = if self.sort != by { "" } else if self.descending { "  v" } else { "  ^" };
                         if ui.add(egui::Button::new(RichText::new(format!("{title}{mark}")).strong()).frame(false)).clicked() { sort = Some(by); }
@@ -60,7 +64,7 @@ impl App {
                     if let Some(place) = self.found_in(e) { ui.label(RichText::new(place).weak()); }
                 });
                 row.col(|ui| { ui.label(if e.is_dir { String::new() } else { human_size(e.size) }); });
-                row.col(|ui| { ui.label(&e.modified); });
+                if dated { row.col(|ui| { ui.label(&e.modified); }); }
                 self.clicks(&row.response(), i, &mut opened);
             }));
         if let Some(by) = sort {

@@ -43,6 +43,7 @@ impl App {
         for (label, keys, icons) in [("Icons", "Ctrl+1", true), ("Details", "Ctrl+2", false)] {
             if ui.add(Button::selectable(self.icon_view == icons, label).shortcut_text(keys)).clicked() { self.icon_view = icons; self.scroll = true; }
         }
+        if ui.add(Button::selectable(self.other.is_some(), "Split View").shortcut_text("F3")).clicked() { self.toggle_split(); }
         ui.separator();
         ui.menu_button("Sort By", |ui| {
             let old = (self.sort, self.descending);
@@ -103,6 +104,9 @@ impl App {
                 if ui.add(filter).changed() { self.reload(); }
                 ui.add_space(6.0);
                 let lines = |y: f32| [(-0.9, y), (0.9, y)];
+                let down = |x: f32| [(x, -0.8), (x, 0.8)];
+                if arrow(ui, true, self.other.is_some(), "Split View", &[lines(-0.8), lines(0.8), down(-0.9), down(0.0), down(0.9)]) { self.toggle_split(); }
+                ui.add_space(6.0);
                 if arrow(ui, true, !self.icon_view, "Details", &[lines(-0.7), lines(0.0), lines(0.7)]) { self.icon_view = false; self.scroll = true; }
                 let across = |x: f32| [(x, -0.9), (x, 0.9)];
                 if arrow(ui, true, self.icon_view, "Icons", &[lines(-0.9), lines(0.0), lines(0.9), across(-0.9), across(0.0), across(0.9)]) { self.icon_view = true; self.scroll = true; }

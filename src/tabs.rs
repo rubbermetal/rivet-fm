@@ -1,51 +1,53 @@
 //! Tabs. The open tab lives in App itself; the others wait in App::tabs, and switching swaps them.
 use crate::{App, Entry, Sort, search::Search};
 use eframe::egui::{self, Align, FocusDirection, FontId, Key, Modifiers, PointerButton, Rect, Sense, Stroke, Ui, pos2, text::LayoutJob, vec2};
-use std::mem::swap;
 use std::path::PathBuf;
 
-/// What each tab has for itself. The place of the open tab holds nothing useful but its id.
+/// Swaps what a pane has for itself between App and a Tab.
+macro_rules! swap_pane {
+    ($app:expr, $tab:expr) => { $crate::tabs::swap_pane!($app, $tab; pane dir all entries selected anchor cursor icon_view sort descending filter search back forward) };
+    ($app:expr, $tab:expr; $($field:ident)*) => { $(std::mem::swap(&mut $app.$field, &mut $tab.$field);)* };
+}
+pub(crate) use swap_pane;
+
+/// What each tab has for itself; also the second pane of a split view. The place of the open tab holds nothing useful but its id.
 pub struct Tab {
-    id: u64, // keeps the scroll positions apart
-    dir: PathBuf,
-    all: Vec<Entry>,
-    entries: Vec<Entry>,
-    selected: Vec<PathBuf>,
-    anchor: Option<usize>,
-    cursor: Option<usize>,
-    icon_view: bool,
-    sort: Sort,
-    descending: bool,
-    filter: String,
-    search: Option<Search>,
-    back: Vec<PathBuf>,
-    forward: Vec<PathBuf>,
+    id: u64,
+    pub pane: u64, // keeps the scroll positions apart
+    pub dir: PathBuf,
+    pub all: Vec<Entry>,
+    pub entries: Vec<Entry>,
+    pub selected: Vec<PathBuf>,
+    pub anchor: Option<usize>,
+    pub cursor: Option<usize>,
+    pub icon_view: bool,
+    pub sort: Sort,
+    pub descending: bool,
+    pub filter: String,
+    pub search: Option<Search>,
+    pub back: Vec<PathBuf>,
+    pub forward: Vec<PathBuf>,
+    other: Option<Box<Tab>>, // its second pane, see split.rs
+    right: bool,
 }
 
 impl Tab {
     pub fn new(id: u64, dir: PathBuf, icon_view: bool, sort: Sort, descending: bool) -> Self {
-        Tab { id, dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, icon_view, sort, descending, filter: String::new(), search: None, back: vec![], forward: vec![] }
+        Tab { id, pane: id, dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, icon_view, sort, descending, filter: String::new(), search: None, back: vec![], forward: vec![], other: None, right: false }
     }
 }
 
 impl App {
     pub fn tab_id(&self) -> u64 { self.tabs[self.tab].id }
 
+    /// A number that no tab or pane has had.
+    pub fn new_id(&mut self) -> u64 { self.made += 1; self.made }
+
     fn swap_tab(&mut self) {
         let t = &mut self.tabs[self.tab];
-        swap(&mut self.dir, &mut t.dir);
-        swap(&mut self.all, &mut t.all);
-        swap(&mut self.entries, &mut t.entries);
-        swap(&mut self.selected, &mut t.selected);
-        swap(&mut self.anchor, &mut t.anchor);
-        swap(&mut self.cursor, &mut t.cursor);
-        swap(&mut self.icon_view, &mut t.icon_view);
-        swap(&mut self.sort, &mut t.sort);
-        swap(&mut self.descending, &mut t.descending);
-        swap(&mut self.filter, &mut t.filter);
-        swap(&mut self.search, &mut t.search);
-        swap(&mut self.back, &mut t.back);
-        swap(&mut self.forward, &mut t.forward);
+        swap_pane!(self, t);
+        std::mem::swap(&mut self.other, &mut t.other);
+        std::mem::swap(&mut self.right, &mut t.right);
     }
 
     pub fn switch_tab(&mut self, to: usize) {
@@ -60,7 +62,7 @@ impl App {
 
     /// Opens a folder in a new tab, with the view of this one. `front`: and goes there.
     pub fn open_tab(&mut self, dir: PathBuf, front: bool) {
-        let id = self.tabs.iter().map(|t| t.id).max().unwrap_or(0) + 1;
+        let id = self.new_id();
         self.tabs.push(Tab::new(id, dir, self.icon_view, self.sort, self.descending));
         if front { self.switch_tab(self.tabs.len() - 1); }
     }
