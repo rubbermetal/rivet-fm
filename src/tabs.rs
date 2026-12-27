@@ -71,6 +71,7 @@ impl App {
     /// Takes every pane that is in a folder, or in something inside it, to the new place of that folder, and the bookmarks too.
     pub fn move_along(&mut self, old: &Path, new: &Path) {
         self.move_bookmarks(old, new);
+        self.tree.follow(old, new);
         let tabs = self.tabs.iter_mut().flat_map(|t| std::iter::once(&mut t.dir).chain(t.other.as_mut().map(|o| &mut o.dir)));
         for dir in tabs.chain([&mut self.dir]).chain(self.other.as_mut().map(|o| &mut o.dir)) {
             if let Ok(inside) = dir.strip_prefix(old) { *dir = if inside.as_os_str().is_empty() { new.to_path_buf() } else { new.join(inside) }; }

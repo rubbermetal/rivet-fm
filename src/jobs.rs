@@ -74,7 +74,7 @@ impl App {
         });
         for (dir, kind, step, took, mut end) in ended {
             let undo = matches!(kind, Kind::Back | Kind::Restore);
-            for (old, new) in &end.moved { if undo { self.move_along(old, new); } else if kind == Kind::Move { self.move_bookmarks(old, new); } }
+            for (old, new) in &end.moved { if undo { self.move_along(old, new); } else if kind == Kind::Move { self.move_bookmarks(old, new); self.tree.follow(old, new); } }
             // What a stopped undo has not put back can still be undone.
             if let Some(mut step) = step { step.keep(&end.rest); remember(&self.undo, step); }
             if kind == Kind::Move { remember(&self.undo, Step::Move(std::mem::take(&mut end.moved))); }

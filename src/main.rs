@@ -1,5 +1,5 @@
 //! A file manager. Usage: rivet-fm [FOLDER]; rivet-fm --type FILE tells its type and the programs for it, the default first
-//! main.rs: state, keys and window. menu.rs: menus and address bar. address.rs: typing an address. groups.rs: columns, sorting and groups. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. sweep.rs: selecting with a box. trash_view.rs: the trash. jobs.rs: copying in the background. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
+//! main.rs: state, keys and window. menu.rs: menus and address bar. address.rs: typing an address. groups.rs: columns, sorting and groups. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. sweep.rs: selecting with a box. trash_view.rs: the trash. tree.rs: the folder tree. jobs.rs: copying in the background. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
 mod address;
 mod details;
 mod drag;
@@ -20,6 +20,7 @@ mod split;
 mod sweep;
 mod tabs;
 mod trash_view;
+mod tree;
 mod undo;
 mod bookmarks;
 mod watch;
@@ -103,6 +104,7 @@ pub struct App {
     pub many: Option<parts::rename_many::Many>, // in the open Rename for several entries
     pub drives: drives::Drives,
     pub bookmarks: bookmarks::Bookmarks,
+    pub tree: tree::Tree,
     pub details: bool, // the details panel is shown
     pub facts: Option<details::Facts>, // what it shows
     pub previews: previews::Previews,
@@ -114,9 +116,9 @@ pub struct App {
 
 impl App {
     fn new(dir: PathBuf, ctx: &egui::Context) -> Self {
-        let (shown, group_by) = groups::chosen();
+        let (shown, group_by, tree) = groups::chosen();
         let mut app = App { dir, all: vec![], entries: vec![], groups: vec![], group_by, shown, selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), typed: None, search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, format: Default::default(), unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, sweep: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), many: None, drives: Default::default(), bookmarks: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, format: Default::default(), unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, sweep: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), many: None, drives: Default::default(), bookmarks: Default::default(), tree: tree::Tree::new(tree), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
         app.reload();
         app
     }
@@ -127,6 +129,7 @@ impl App {
         self.read();
         self.facts = None;
         self.previews.look_again();
+        self.tree.look_again();
         self.with_other(App::read); // the change may be in both panes
     }
 
@@ -284,6 +287,7 @@ impl App {
         if pressed(Modifiers::CTRL, Key::Num2) { self.icon_view = false; self.scroll = true; }
         if pressed(Modifiers::NONE, Key::Backspace) { self.up(); }
         if pressed(Modifiers::NONE, Key::F3) { self.toggle_split(); }
+        if pressed(Modifiers::NONE, Key::F7) { self.toggle_tree(); }
         if pressed(Modifiers::NONE, Key::F11) { self.details = !self.details; }
         if pressed(Modifiers::NONE, Key::F12) { self.previews.on = !self.previews.on; }
         if pressed(Modifiers::NONE, Key::F5) { self.reload(); }
@@ -349,7 +353,10 @@ impl eframe::App for App {
             });
         });
         self.jobs_panel(ctx);
-        egui::SidePanel::left("places").default_width(150.0).show(ctx, |ui| egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.places(ui)));
+        egui::SidePanel::left("places").default_width(150.0).show(ctx, |ui| {
+            self.tree_panel(ui);
+            egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| self.places(ui));
+        });
         if self.in_trash() {
             egui::TopBottomPanel::top("trash").frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(6.0)).show(ctx, |ui| self.trash_bar(ui));
         }

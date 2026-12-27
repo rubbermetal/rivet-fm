@@ -173,19 +173,20 @@ fn file() -> std::path::PathBuf { programs::config_home().join("rivet-fm/view.js
 
 fn saved() -> Value { std::fs::read_to_string(file()).ok().and_then(|t| serde_json::from_str(&t).ok()).filter(Value::is_object).unwrap_or_else(|| json!({})) }
 
-/// The columns and the groups that were chosen the last time.
-pub fn chosen() -> (Vec<Sort>, By) {
+/// The columns and the groups that were chosen the last time, and whether the folder tree was on.
+pub fn chosen() -> (Vec<Sort>, By, bool) {
     let saved = saved();
     let columns = saved["columns"].as_array().map(|c| Sort::ALL.into_iter().skip(1).filter(|s| c.iter().any(|n| n == s.title(false))).collect());
-    (columns.unwrap_or(vec![Sort::Size, Sort::Modified]), By::ALL.into_iter().find(|b| saved["groups"] == b.title(false)).unwrap_or(By::Nothing))
+    (columns.unwrap_or(vec![Sort::Size, Sort::Modified]), By::ALL.into_iter().find(|b| saved["groups"] == b.title(false)).unwrap_or(By::Nothing), saved["tree"] == true)
 }
 
 impl App {
-    fn keep_view(&mut self) {
+    pub fn keep_view(&mut self) {
         let mut all = saved(); // with what else is in it
         all["columns"] = self.shown.iter().map(|s| s.title(false)).collect::<Vec<_>>().into();
         all["groups"] = self.group_by.title(false).into();
-        if let Err(e) = programs::save(&file(), &format!("{all:#}\n")) { self.status = format!("Cannot keep the choice of columns and groups: {e}"); }
+        all["tree"] = self.tree.on.into();
+        if let Err(e) = programs::save(&file(), &format!("{all:#}\n")) { self.status = format!("Cannot keep the view: {e}"); }
     }
 
     pub fn column_items(&mut self, ui: &mut Ui) {

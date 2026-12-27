@@ -56,6 +56,7 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 | F3, Tab | split view, go to the other pane (F3 again closes the one not in use) |
 | Drag from beside the names | selects with a box; with Shift: adds, with Ctrl: changes |
 | Drag | onto a folder, a tab, the other pane, a place or a step of the address: asks to move or copy; Shift moves, Ctrl copies. Also into another window of Rivet, a browser's upload area or any other program that takes files, and from there |
+| F7 | folder tree in the left column, off at first: a click goes to a folder, the arrow or a double click opens it up |
 | F11 | details of what is selected, under the list or beside the icons |
 | F12 | previews of pictures (png, jpg, gif, webp, bmp, ico, tiff, svg) |
 | Ctrl+1, Ctrl+2 | icons, details |
@@ -63,7 +64,7 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 
 A file opens in the default program for its type (`~/.config/mimeapps.list`), else in an installed program whose menu entry says that it opens the type (`MimeType=`). Open With > Other Program sets another default. Archives are unpacked with `bsdtar`, or `tar` and `unzip`. Compress packs the selected files and folders into a `.zip` or a `.tar.gz` in the open folder, without another program; links stay links, permissions and dates are kept.
 
-View > Columns, or a right click on the head of the list, chooses the columns: size, type, modified, created, owner, permissions; a click on one sorts by it. A narrow pane leaves out those that do not fit. View > Group By puts headings between the entries: type, date, size or first letter, in both views. Both are kept in `~/.config/rivet-fm/view.json`.
+View > Columns, or a right click on the head of the list, chooses the columns: size, type, modified, created, owner, permissions; a click on one sorts by it. A narrow pane leaves out those that do not fit. View > Group By puts headings between the entries: type, date, size or first letter, in both views. They and the folder tree are kept in `~/.config/rivet-fm/view.json`.
 
 Copying and moving go on in the background, with the progress and a Cancel button above the bottom line. An entry that is stopped halfway is taken away again; a moved one leaves its old place only when all of it has arrived.
 
@@ -77,7 +78,7 @@ Drives, in the left column, shows the mounted drives with how full they are, and
 
 ## Source
 
-`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `address.rs` typing an address · `groups.rs` columns, sorting, groups · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs`, `contents.rs`, `documents.rs` search · `tabs.rs` tabs · `split.rs` split view · `sweep.rs` selecting with a box · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo · `jobs.rs` copying in the background · `bookmarks.rs` bookmarks · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
+`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `address.rs` typing an address · `tree.rs` folder tree · `groups.rs` columns, sorting, groups · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs`, `contents.rs`, `documents.rs` search · `tabs.rs` tabs · `split.rs` split view · `sweep.rs` selecting with a box · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo · `jobs.rs` copying in the background · `bookmarks.rs` bookmarks · `drives.rs` drives · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
 
 ## Test
 

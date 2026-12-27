@@ -44,6 +44,7 @@ impl App {
             if ui.add(Button::selectable(self.icon_view == icons, label).shortcut_text(keys)).clicked() { self.icon_view = icons; self.scroll = true; }
         }
         if ui.add(Button::selectable(self.other.is_some(), "Split View").shortcut_text("F3")).clicked() { self.toggle_split(); }
+        if ui.add(Button::selectable(self.tree.on, "Folder Tree").shortcut_text("F7")).clicked() { self.toggle_tree(); }
         if ui.add(Button::selectable(self.details, "Details Panel").shortcut_text("F11")).clicked() { self.details = !self.details; }
         if ui.add(Button::selectable(self.previews.on, "Show Previews").shortcut_text("F12")).clicked() { self.previews.on = !self.previews.on; }
         ui.separator();
