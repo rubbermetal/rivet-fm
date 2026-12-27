@@ -89,6 +89,7 @@ pub struct App {
     pub jobs: Vec<jobs::Job>,      // copying and moving that goes on
     side_jobs: Vec<std::sync::mpsc::Receiver<String>>, // short work on threads, each ends with a line for the bottom
     pub undo: undo::Undo,
+    pub many: Option<parts::rename_many::Many>, // in the open Rename for several entries
     pub drives: drives::Drives,
     pub details: bool, // the details panel is shown
     pub facts: Option<details::Facts>, // what it shows
@@ -102,7 +103,7 @@ pub struct App {
 impl App {
     fn new(dir: PathBuf, ctx: &egui::Context) -> Self {
         let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), drives: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), many: None, drives: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
         app.reload();
         app
     }
@@ -143,7 +144,7 @@ impl App {
         let (sort, down) = (self.sort, self.descending);
         self.entries.sort_by(|a, b| {
             let order = match sort {
-                Sort::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+                Sort::Name => list::by_name(&a.name, &b.name),
                 Sort::Size => a.size.cmp(&b.size),
                 Sort::Modified => a.modified.cmp(&b.modified),
             };

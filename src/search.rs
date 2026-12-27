@@ -133,8 +133,8 @@ impl App {
         Some(e.path.parent()?.strip_prefix(&self.dir).ok()?.display().to_string())
     }
 
-    /// An entry has a new name: the search goes on showing it.
+    /// An entry has a new name: the search goes on showing it, and what is in it.
     pub fn renamed(&mut self, old: &Path, new: &Path) {
-        if let Some(s) = &mut self.search { for e in s.found.iter_mut().filter(|e| e.path == old) { e.path = new.to_path_buf(); } }
+        if let Some(s) = &mut self.search { for e in &mut s.found { if e.path == old { e.path = new.to_path_buf(); } else if let Ok(rest) = e.path.strip_prefix(old) { e.path = new.join(rest); } } }
     }
 }

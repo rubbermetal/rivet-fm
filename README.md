@@ -43,7 +43,7 @@ Build it on the machine that runs it: a program built on a newer Linux may not s
 | Enter, double click | open |
 | Alt+Left, Alt+Right, Alt+Up, Backspace, Alt+Home | back, forward, up, up, home |
 | Ctrl+N, Ctrl+Shift+N | new file, new folder |
-| F2, Del, Alt+Enter | rename, move to the trash, properties |
+| F2, Del, Alt+Enter | rename, move to the trash, properties; several entries get one name with a number: `Holiday 01.jpg` |
 | Ctrl+C, Ctrl+X, Ctrl+V | copy, cut, paste (never overwrites: `a (2).txt`) |
 | Ctrl+Z | undo the last move, rename, delete or change of permissions, then the one before it, until the program closes |
 | Ctrl+A, Ctrl+Shift+A | select all, invert |

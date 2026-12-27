@@ -1,6 +1,6 @@
 //! Undo of moves, renames, deletes and changes of permissions, the last one first, until the program closes. Nothing is overwritten:
 //! what finds its old name taken comes back as "a (2).txt". Permissions of something that was changed again or replaced are left alone.
-use crate::{App, jobs::{Job, Kind}, parts::transfer::{Task, count, file_name, transfer}};
+use crate::{App, jobs::{Job, Kind}, parts::{rename_many::{Pairs, leave_out, rename_all}, transfer::{Task, count, file_name, transfer}}};
 use std::fs;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Path, PathBuf};
@@ -21,7 +21,7 @@ pub struct Gone {
 /// One thing the user did, in the order in which it was done.
 pub enum Step {
     Modes(Vec<Was>), // folders after what is inside them
-    Rename(PathBuf, PathBuf), // the old path and the new one
+    Names(Pairs),
     Move(Vec<(PathBuf, PathBuf)>),
     Delete(Vec<Gone>),
 }
@@ -40,7 +40,7 @@ pub fn remember(undo: &Undo, step: Step) {
 }
 
 impl Step {
-    fn len(&self) -> usize { match self { Step::Modes(all) => all.len(), Step::Rename(..) => 1, Step::Move(all) => all.len(), Step::Delete(all) => all.len() } }
+    fn len(&self) -> usize { match self { Step::Modes(all) => all.len(), Step::Names(all) => all.len(), Step::Move(all) => all.len(), Step::Delete(all) => all.len() } }
 
     /// Only what is still at these places.
     pub fn keep(&mut self, places: &[PathBuf]) {
@@ -55,7 +55,7 @@ impl Step {
         let what = |first: &Path| if self.len() == 1 { short(&file_name(first)) } else { format!("{} Items", self.len()) };
         match self {
             Step::Modes(_) => "Undo Permission Change".into(),
-            Step::Rename(_, to) => format!("Undo Rename of {}", short(&file_name(to))),
+            Step::Names(all) => format!("Undo Rename of {}", what(&all[0].1)),
             Step::Move(all) => format!("Undo Move of {}", what(&all[0].1)),
             Step::Delete(all) => format!("Undo Delete of {}", what(&all[0].from)),
         }
@@ -116,12 +116,12 @@ impl App {
     pub fn undo(&mut self) {
         if !self.can_undo() { return; }
         let Some(step) = self.undo.lock().ok().and_then(|mut u| u.pop()) else { return };
+        let step = match step { Step::Names(all) => return self.names_back(all), other => other };
         // The last one first: a folder has to be back before what was taken out of it earlier.
         let (kind, tasks) = match &step {
-            Step::Rename(from, to) => return self.name_back(from, to),
             Step::Move(all) => (Kind::Back, all.iter().rev().map(|(from, to)| Task { source: to.clone(), to: from.clone(), back: true, info: None }).collect::<Vec<_>>()),
             Step::Delete(all) => (Kind::Restore, all.iter().rev().map(|g| Task { source: g.thing.clone(), to: g.from.clone(), back: true, info: Some(g.info.clone()) }).collect()),
-            Step::Modes(_) => (Kind::Back, vec![]),
+            Step::Modes(_) | Step::Names(_) => (Kind::Back, vec![]),
         };
         if let Step::Modes(all) = step {
             return self.side_job("Putting the permissions back", move || {
@@ -146,17 +146,18 @@ impl App {
         }));
     }
 
-    fn name_back(&mut self, from: &Path, to: &Path) {
-        let (old, new) = (file_name(from), file_name(to));
-        let result = if to.symlink_metadata().is_err() { Err("it is gone".into()) }
-            else if from.symlink_metadata().is_ok() { Err(format!("{old} already exists")) }
-            else { fs::rename(to, from).map_err(|e| e.to_string()) };
-        if result.is_ok() { self.renamed(to, from); self.move_along(to, from); }
+    fn names_back(&mut self, step: Pairs) {
+        let mut pairs: Pairs = step.into_iter().map(|(from, to)| (to, from)).collect();
+        let mut left = leave_out(&mut pairs);
+        let done = rename_all(&pairs, false).unwrap_or_else(|e| { left.insert(0, e); vec![] });
         self.reload();
-        self.status = match result {
-            Ok(()) => { if from.parent() == Some(&self.dir) { self.select(from); } format!("Renamed {new} back to {old}") }
-            Err(e) => format!("Cannot rename {new} back to {old}: {e}"),
+        self.have_moved(&done);
+        self.status = match &done[..] {
+            [] => "Nothing was renamed back".into(),
+            [(new, old)] => format!("Renamed {} back to {}", file_name(new), file_name(old)),
+            all => format!("Renamed {} back", count(all.len())),
         };
+        if let Some(first) = left.first() { self.status += &if left.len() == 1 { format!("; {first}") } else { format!("; {} left alone: {first}", count(left.len())) }; }
     }
 }
 

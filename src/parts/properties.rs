@@ -83,7 +83,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     let mut changed = vec![];
     if edit.name != info.name {
         match rename(&path, &edit.name) {
-            Ok(to) => { changed.push(format!("renamed to {}", file_name(&to))); crate::undo::remember(&app.undo, crate::undo::Step::Rename(path.clone(), to.clone())); app.renamed(&path, &to); path = to; }
+            Ok(to) => { changed.push(format!("renamed to {}", file_name(&to))); crate::undo::remember(&app.undo, crate::undo::Step::Names(vec![(path.clone(), to.clone())])); app.renamed(&path, &to); path = to; }
             Err(problem) => { fail(app, problem); app.permissions = inside; STATE.with(|s| *s.borrow_mut() = Some((path, info, edit))); return; }
         }
     }

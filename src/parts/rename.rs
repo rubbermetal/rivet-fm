@@ -30,10 +30,8 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     match std::fs::rename(&path, &target) {
         Ok(()) => {
             app.dialog = None;
-            remember(&app.undo, Step::Rename(path.clone(), target.clone()));
-            app.renamed(&path, &target);
-            app.reload();
-            app.select(&target);
+            remember(&app.undo, Step::Names(vec![(path.clone(), target.clone())]));
+            app.have_moved(&[(path, target)]);
             app.status = format!("Renamed {old} to {name}");
         }
         Err(e) => fail(app, format!("Cannot rename {old} to {name}: {e}")),

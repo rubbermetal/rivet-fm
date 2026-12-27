@@ -132,3 +132,39 @@ impl App {
         else { self.selected.push(path); }
     }
 }
+
+/// The order of two names: capitals do not count, and numbers go by their value, so "IMG_2" comes before "IMG_10".
+pub fn by_name(a: &str, b: &str) -> std::cmp::Ordering {
+    let (low_a, low_b) = (a.to_lowercase(), b.to_lowercase());
+    let (mut x, mut y) = (low_a.as_str(), low_b.as_str());
+    loop {
+        let number = |s: &str| s.len() - s.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        let (n, m) = (number(x), number(y));
+        let order = if n > 0 && m > 0 {
+            let (p, q) = (x[..n].trim_start_matches('0'), y[..m].trim_start_matches('0'));
+            (x, y) = (&x[n..], &y[m..]);
+            p.len().cmp(&q.len()).then_with(|| p.cmp(q))
+        } else {
+            let (mut p, mut q) = (x.chars(), y.chars());
+            let (c, d) = (p.next(), q.next());
+            if c.is_none() && d.is_none() { return a.cmp(b); }
+            (x, y) = (p.as_str(), q.as_str());
+            c.cmp(&d)
+        };
+        if order.is_ne() { return order; }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::by_name;
+
+    #[test]
+    fn numbers_go_by_their_value() {
+        let right = ["", "1", "01", "2 b", "10 a", "99999999999999999999998", "99999999999999999999999", "a", "a 1.txt", "A 2.txt", "a 10.txt", "a.txt", "b", "é 2", "é 10"];
+        for (i, a) in right.iter().enumerate() { for (j, b) in right.iter().enumerate() {
+            if (*a, *b) != ("1", "01") && (*a, *b) != ("01", "1") { assert_eq!(by_name(a, b), i.cmp(&j), "{a:?} {b:?}"); }
+        } }
+        assert!(by_name("1", "01").is_ne() && by_name("1", "01") == by_name("01", "1").reverse());
+    }
+}

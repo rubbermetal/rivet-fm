@@ -9,6 +9,7 @@ pub mod permissions;
 pub mod properties;
 mod purge;
 mod rename;
+pub mod rename_many;
 pub mod transfer;
 pub mod unpack;
 
@@ -51,10 +52,9 @@ impl Part {
         match self {
             // Search results come from many folders: there is no place to put something new.
             Part::NewFolder | Part::NewFile => app.search.is_none(),
-            Part::Rename => app.selected.len() == 1,
-            Part::Restore | Part::Purge | Part::EmptyTrash => false,
+                        Part::Restore | Part::Purge | Part::EmptyTrash => false,
             Part::OpenWith | Part::Unpack => app.selected.len() == 1 && app.selected[0].is_file(),
-            Part::Copy | Part::Cut | Part::Delete | Part::Properties => !app.selected.is_empty(),
+            Part::Rename | Part::Copy | Part::Cut | Part::Delete | Part::Properties => !app.selected.is_empty(),
             Part::Paste => app.search.is_none() && !app.clipboard.is_empty(),
         }
     }
@@ -64,7 +64,8 @@ impl Part {
         match self {
             Part::NewFolder => new_folder::open(app),
             Part::NewFile => new_file::open(app),
-            Part::Rename => rename::open(app),
+            Part::Rename if app.selected.len() > 1 => rename_many::open(app),
+            Part::Rename => { app.many = None; rename::open(app) }
             Part::Copy => transfer::copy(app, false),
             Part::Cut => transfer::copy(app, true),
             Part::Paste => transfer::paste(app),
@@ -82,6 +83,7 @@ impl Part {
         match self {
             Part::NewFolder => new_folder::show(app, ctx),
             Part::NewFile => new_file::show(app, ctx),
+            Part::Rename if app.many.is_some() => rename_many::show(app, ctx),
             Part::Rename => rename::show(app, ctx),
             Part::Delete => delete::show(app, ctx),
             Part::Purge | Part::EmptyTrash => purge::show(app, ctx),
