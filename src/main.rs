@@ -1,8 +1,9 @@
 //! A file manager. Usage: files [FOLDER]; files --type FILE tells its type and the programs for it, the default first
-//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
+//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. split.rs: two panes side by side. drag.rs, drag_out.rs: dragging. jobs.rs: copying in the background. watch.rs: sees changes in the shown folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
 mod drag;
 mod drag_out;
 mod icons;
+mod jobs;
 mod list;
 mod menu;
 mod parts;
@@ -79,6 +80,8 @@ pub struct App {
     dropped: Option<drag::Dropped>,
     mouse: Option<drag::Mouse>,
     watch: std::sync::Arc<watch::Watch>,
+    pub jobs: Vec<jobs::Job>,      // copying and moving that goes on
+    closing: bool,                 // the window closes when they are done
     back: Vec<PathBuf>,
     forward: Vec<PathBuf>,
 }
@@ -86,7 +89,7 @@ pub struct App {
 impl App {
     fn new(dir: PathBuf) -> Self {
         let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], closing: false, back: vec![], forward: vec![] };
         app.reload();
         app
     }
@@ -282,9 +285,10 @@ impl eframe::App for App {
         self.take_found(ctx);
         self.with_other(|app| app.take_found(ctx));
         parts::unpack::finished(self);
+        self.follow_jobs(ctx);
         if self.watch.changed() { self.reload(); }
         self.follow_drag(ctx);
-        if self.drag.is_none() && self.dropped.is_none() {
+        if self.drag.is_none() && self.dropped.is_none() && !self.closing {
             self.choose_pane(ctx);
             self.keys(ctx);
         }
@@ -301,9 +305,11 @@ impl eframe::App for App {
                 ui.label(&self.status);
             });
         });
+        self.jobs_panel(ctx);
         egui::SidePanel::left("places").default_width(150.0).show(ctx, |ui| self.places(ui));
         egui::CentralPanel::default().show(ctx, |ui| self.panes(ui));
         self.finish_drag(ctx);
+        self.closing_dialog(ctx);
         if let Some(part) = self.dialog.as_ref().map(|d| d.part) { part.show(self, ctx); }
     }
 }

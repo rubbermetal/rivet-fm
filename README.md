@@ -29,9 +29,11 @@ files --type a.php    # its type and the programs for it, the default first
 
 A file opens in the default program for its type (`~/.config/mimeapps.list`), else in an installed program whose menu entry says that it opens the type (`MimeType=`). Open With > Other Program sets another default. Archives are unpacked with `bsdtar`, or `tar` and `unzip`.
 
+Copying and moving go on in the background, with the progress and a Cancel button above the bottom line. An entry that is stopped halfway is taken away again; a moved one leaves its old place only when all of it has arrived.
+
 ## Source
 
-`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `search.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
+`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `search.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `jobs.rs` copying in the background · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
 
 ## Test
 
