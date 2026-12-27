@@ -264,7 +264,8 @@ impl App {
         if pressed(Modifiers::NONE, Key::Backspace) { self.up(); }
         if pressed(Modifiers::NONE, Key::F3) { self.toggle_split(); }
         if pressed(Modifiers::NONE, Key::F5) { self.reload(); }
-        if pressed(Modifiers::NONE, Key::Escape) { if self.selected.is_empty() { self.close_search(); } else { self.selected.clear(); } }
+        // An open menu takes Escape itself.
+        if !egui::Popup::is_any_open(ctx) && pressed(Modifiers::NONE, Key::Escape) { if self.selected.is_empty() { self.close_search(); } else { self.selected.clear(); } }
         if pressed(Modifiers::NONE, Key::Enter) && let [one] = &self.selected[..] { self.open_entry(one.clone()); }
         self.move_keys(ctx);
     }
