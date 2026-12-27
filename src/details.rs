@@ -1,5 +1,5 @@
 //! The details panel: what is selected, else the open folder. Under the list, or beside the icons when there is one pane.
-use crate::{App, list, parts::{properties, transfer::count}};
+use crate::{App, list, previews::{self, Picture}, parts::{properties, transfer::count}};
 use eframe::egui::{self, Context, Frame, Label, RichText, ScrollArea, Ui, vec2};
 use std::collections::HashSet;
 use std::fs::{self, Metadata};
@@ -86,6 +86,7 @@ impl App {
     /// The selected file was changed: its line in the list follows, without reading the whole folder again.
     fn reread_selected(&mut self) {
         self.facts = None;
+        self.previews.look_again();
         if self.in_trash() { return; }
         let [path] = &self.selected[..] else { return };
         let Some(new) = list::entry(path) else { return };
@@ -99,27 +100,38 @@ impl App {
             self.watch.set_file(match &self.selected[..] { [one] => Some(one.clone()), _ => None });
             self.facts = Some(self.read_facts());
         }
+        let picture = match (&self.facts, &self.selected[..]) { (Some(f), [one]) if !f.is_dir => self.previews.get(one, &f.name), _ => None };
+        let picture = picture.as_deref();
         let Some(facts) = &self.facts else { return };
         let frame = Frame::side_top_panel(&ctx.style()).inner_margin(10.0);
         if self.icon_view && self.other.is_none() {
-            egui::SidePanel::right("details beside").default_width(210.0).width_range(150.0..=420.0).frame(frame).show(ctx, |ui| beside(ui, facts));
+            egui::SidePanel::right("details beside").default_width(210.0).width_range(150.0..=420.0).frame(frame).show(ctx, |ui| beside(ui, facts, picture));
         } else {
-            egui::TopBottomPanel::bottom("details below").exact_height(100.0).frame(frame).show(ctx, |ui| below(ui, facts));
+            egui::TopBottomPanel::bottom("details below").exact_height(100.0).frame(frame).show(ctx, |ui| below(ui, facts, picture));
         }
     }
 }
 
-fn beside(ui: &mut Ui, facts: &Facts) {
+/// The lines, and how big the picture is.
+fn all_lines(facts: &Facts, picture: Option<&Picture>) -> Vec<(&'static str, String)> {
+    let mut lines = facts.lines.clone();
+    if let Some(p) = picture { lines.push(("Dimensions", format!("{} x {}", p.size.0, p.size.1))); }
+    lines
+}
+
+fn beside(ui: &mut Ui, facts: &Facts, picture: Option<&Picture>) {
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         ui.vertical_centered(|ui| {
-            let (place, _) = ui.allocate_exact_size(vec2(90.0, 80.0), egui::Sense::hover());
-            list::draw_icon(ui, place, facts.is_dir);
+            match picture {
+                Some(p) => { let (place, _) = ui.allocate_exact_size(vec2(ui.available_width(), 180.0), egui::Sense::hover()); previews::draw(ui, place, p); }
+                None => { let (place, _) = ui.allocate_exact_size(vec2(90.0, 80.0), egui::Sense::hover()); list::draw_icon(ui, place, facts.is_dir); }
+            }
             ui.add_space(4.0);
             ui.add(Label::new(RichText::new(&facts.name).strong()).wrap());
         });
         ui.add_space(8.0);
         ui.separator();
-        for (what, value) in &facts.lines {
+        for (what, value) in &all_lines(facts, picture) {
             ui.add_space(6.0);
             ui.label(RichText::new(*what).weak().small());
             ui.add(Label::new(value).wrap());
@@ -127,17 +139,18 @@ fn beside(ui: &mut Ui, facts: &Facts) {
     });
 }
 
-fn below(ui: &mut Ui, facts: &Facts) {
+fn below(ui: &mut Ui, facts: &Facts, picture: Option<&Picture>) {
+    let lines = all_lines(facts, picture);
     ui.horizontal_top(|ui| {
-        let (place, _) = ui.allocate_exact_size(vec2(68.0, 78.0), egui::Sense::hover());
-        list::draw_icon(ui, place.shrink(5.0), facts.is_dir);
+        let (place, _) = ui.allocate_exact_size(vec2(if picture.is_some() { 110.0 } else { 68.0 }, 78.0), egui::Sense::hover());
+        match picture { Some(p) => previews::draw(ui, place, p), None => list::draw_icon(ui, place.shrink(5.0), facts.is_dir) }
         ui.add_space(8.0);
         ui.vertical(|ui| {
             ui.add(Label::new(RichText::new(&facts.name).strong()).truncate());
             ui.add_space(2.0);
             ScrollArea::horizontal().auto_shrink(false).show(ui, |ui| {
                 egui::Grid::new("details").spacing([10.0, 2.0]).min_row_height(16.0).show(ui, |ui| for row in 0..ROWS {
-                    for (what, value) in facts.lines.iter().skip(row).step_by(ROWS) {
+                    for (what, value) in lines.iter().skip(row).step_by(ROWS) {
                         ui.label(RichText::new(*what).weak());
                         let r = ui.label(short(value, 40));
                         if value.chars().count() > 40 { r.on_hover_text(value); }

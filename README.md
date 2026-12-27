@@ -26,6 +26,7 @@ files --type a.php    # its type and the programs for it, the default first
 | F3, Tab | split view, go to the other pane (F3 again closes the one not in use) |
 | Drag | onto a folder, a tab, the other pane, a place or a step of the address: asks to move or copy; Shift moves, Ctrl copies. Also into another window of Files, a browser's upload area or any other program that takes files, and from there |
 | F11 | details of what is selected, under the list or beside the icons |
+| F12 | previews of pictures (png, jpg, gif, webp, bmp, ico, tiff, svg) |
 | Ctrl+1, Ctrl+2 | icons, details |
 | Ctrl+H, F5, Ctrl+Q | hidden files, refresh, quit |
 
@@ -39,7 +40,7 @@ Properties of several entries, or of a folder with everything inside, change onl
 
 ## Source
 
-`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `search.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo of permissions · `jobs.rs` copying in the background · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
+`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `details.rs` details panel · `previews.rs` small pictures of image files · `search.rs` search · `tabs.rs` tabs · `split.rs` split view · `drag.rs`, `drag_out.rs` dragging · `trash_view.rs` the trash · `undo.rs` undo of permissions · `jobs.rs` copying in the background · `watch.rs` sees changes in the shown folders · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
 
 ## Test
 

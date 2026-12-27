@@ -8,6 +8,7 @@ mod jobs;
 mod list;
 mod menu;
 mod parts;
+mod previews;
 mod programs;
 mod search;
 mod split;
@@ -89,6 +90,7 @@ pub struct App {
     pub undo: undo::Undo,
     pub details: bool, // the details panel is shown
     pub facts: Option<details::Facts>, // what it shows
+    pub previews: previews::Previews,
     pub permissions: Option<parts::permissions::Permissions>, // in the open Properties
     closing: bool,                 // the window closes when they are done
     back: Vec<PathBuf>,
@@ -96,9 +98,9 @@ pub struct App {
 }
 
 impl App {
-    fn new(dir: PathBuf) -> Self {
+    fn new(dir: PathBuf, ctx: &egui::Context) -> Self {
         let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), details: true, facts: None, closing: false, back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, made: 0, pane: 0, other: None, right: false, share: 0.5, other_area: None, drag: None, dropped: None, mouse: None, watch: Default::default(), jobs: vec![], side_jobs: vec![], permissions: None, undo: Default::default(), details: true, facts: None, previews: previews::Previews::new(ctx), closing: false, back: vec![], forward: vec![] };
         app.reload();
         app
     }
@@ -108,6 +110,7 @@ impl App {
         self.watch.set(std::iter::once(&self.dir).chain(self.other.as_ref().map(|o| &o.dir)).map(|d| if d.is_absolute() { d.clone() } else { trash_view::home_files() }).collect());
         self.read();
         self.facts = None;
+        self.previews.look_again();
         self.with_other(App::read); // the change may be in both panes
     }
 
@@ -268,6 +271,7 @@ impl App {
         if pressed(Modifiers::NONE, Key::Backspace) { self.up(); }
         if pressed(Modifiers::NONE, Key::F3) { self.toggle_split(); }
         if pressed(Modifiers::NONE, Key::F11) { self.details = !self.details; }
+        if pressed(Modifiers::NONE, Key::F12) { self.previews.on = !self.previews.on; }
         if pressed(Modifiers::NONE, Key::F5) { self.reload(); }
         // An open menu takes Escape itself.
         if !egui::Popup::is_any_open(ctx) && pressed(Modifiers::NONE, Key::Escape) { if self.selected.is_empty() { self.close_search(); } else { self.selected.clear(); } }
@@ -335,6 +339,7 @@ impl eframe::App for App {
         self.details_panel(ctx);
         egui::CentralPanel::default().show(ctx, |ui| self.panes(ui));
         self.finish_drag(ctx);
+        self.previews.follow();
         self.closing_dialog(ctx);
         if let Some(part) = self.dialog.as_ref().map(|d| d.part) { part.show(self, ctx); }
     }
@@ -359,7 +364,7 @@ fn main() -> eframe::Result {
     eframe::run_native("Files", options, Box::new(|cc| {
         cc.egui_ctx.set_theme(egui::Theme::Dark);
         cc.egui_ctx.all_styles_mut(|s| { s.spacing.item_spacing = [6.0, 4.0].into(); s.spacing.button_padding = [9.0, 4.0].into(); s.interaction.selectable_labels = false; });
-        let mut app = App::new(dir);
+        let mut app = App::new(dir, &cc.egui_ctx);
         app.mouse = drag::Mouse::new(cc);
         app.watch.start(&cc.egui_ctx);
         Ok(Box::new(app))

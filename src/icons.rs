@@ -1,5 +1,5 @@
 //! The icon view: the entries as a grid of big icons with their names below.
-use crate::{App, list};
+use crate::App;
 use eframe::egui::{self, Align, FontId, Rect, Sense, pos2, text::LayoutJob, vec2};
 
 const CELL: egui::Vec2 = vec2(116.0, 104.0);
@@ -27,7 +27,8 @@ impl App {
                 let (marked, visuals) = (self.selected.contains(&e.path), ui.visuals());
                 if marked { ui.painter().rect_filled(rect, 5.0, visuals.selection.bg_fill); }
                 else if r.hovered() { ui.painter().rect_filled(rect, 5.0, visuals.widgets.hovered.weak_bg_fill); }
-                list::draw_icon(ui, Rect::from_center_size(pos2(rect.center().x, rect.top() + 32.0), vec2(54.0, 48.0)), e.is_dir);
+                let middle = pos2(rect.center().x, rect.top() + 32.0);
+                self.draw_entry(ui, Rect::from_center_size(middle, vec2(98.0, 54.0)), Rect::from_center_size(middle, vec2(54.0, 48.0)), &e.path, &e.name, e.is_dir);
                 let color = if marked { visuals.strong_text_color() } else { visuals.text_color() };
                 let mut job = LayoutJob::simple(e.name.clone(), FontId::proportional(13.0), color, rect.width() - 8.0);
                 (job.halign, job.wrap.max_rows, job.wrap.break_anywhere) = (Align::Center, 2, !e.name.contains(' '));

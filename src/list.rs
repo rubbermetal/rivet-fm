@@ -17,11 +17,6 @@ pub fn human_size(bytes: u64) -> String {
     if unit == 0 { format!("{bytes} B") } else { format!("{size:.1} {}", ["", "KB", "MB", "GB", "TB"][unit]) }
 }
 
-fn icon(ui: &mut egui::Ui, is_dir: bool) {
-    let (r, _) = ui.allocate_exact_size(vec2(18.0, 16.0), Sense::hover());
-    draw_icon(ui, r, is_dir);
-}
-
 /// A folder or a sheet of paper in the middle of `place`, which is 18 x 16 or a multiple of it.
 pub fn draw_icon(ui: &egui::Ui, place: egui::Rect, is_dir: bool) {
     let k = place.width() / 18.0;
@@ -59,7 +54,8 @@ impl App {
                 let e = &entries[i];
                 row.set_selected(self.selected.contains(&e.path));
                 row.col(|ui| {
-                    icon(ui, e.is_dir);
+                    let (r, _) = ui.allocate_exact_size(vec2(24.0, 22.0), Sense::hover());
+                    self.draw_entry(ui, r, egui::Rect::from_center_size(r.center(), vec2(18.0, 16.0)), &e.path, &e.name, e.is_dir);
                     ui.label(&e.name);
                     if let Some(place) = self.found_in(e) { ui.label(RichText::new(place).weak()); }
                 });

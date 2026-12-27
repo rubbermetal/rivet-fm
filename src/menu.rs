@@ -45,6 +45,7 @@ impl App {
         }
         if ui.add(Button::selectable(self.other.is_some(), "Split View").shortcut_text("F3")).clicked() { self.toggle_split(); }
         if ui.add(Button::selectable(self.details, "Details Panel").shortcut_text("F11")).clicked() { self.details = !self.details; }
+        if ui.add(Button::selectable(self.previews.on, "Show Previews").shortcut_text("F12")).clicked() { self.previews.on = !self.previews.on; }
         ui.separator();
         ui.menu_button("Sort By", |ui| {
             let old = (self.sort, self.descending);
