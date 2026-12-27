@@ -51,6 +51,7 @@ fn walk(dir: PathBuf, words: &[String], hidden: bool, stop: &AtomicBool, out: &m
 
 impl App {
     pub fn open_search(&mut self) {
+        if self.in_trash() { return; }
         match &mut self.search {
             Some(s) => s.fresh = true,
             None => self.search = Some(Search { text: String::new(), found: vec![], fresh: true, hidden: self.show_hidden, full: false, news: None, stop: Default::default() }),
@@ -125,8 +126,9 @@ impl App {
         if close { self.close_search(); }
     }
 
-    /// The folder of a found entry, seen from the open one: "Docs/deep". Nothing when there is no search.
+    /// The folder of a found entry, seen from the open one: "Docs/deep"; or where something in the trash was. Nothing when there is no search.
     pub fn found_in(&self, e: &Entry) -> Option<String> {
+        if let Some(from) = &e.from { return Some(from.display().to_string()); }
         self.search.as_ref()?;
         Some(e.path.parent()?.strip_prefix(&self.dir).ok()?.display().to_string())
     }

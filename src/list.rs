@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 pub fn entry(path: &Path) -> Option<Entry> {
     let info = path.metadata().or_else(|_| path.symlink_metadata()).ok()?;
     let modified = info.modified().map(|t| chrono::DateTime::<chrono::Local>::from(t).format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default();
-    Some(Entry { name: path.file_name()?.to_string_lossy().into_owned(), path: path.to_path_buf(), is_dir: info.is_dir(), size: if info.is_dir() { 0 } else { info.len() }, modified })
+    Some(Entry { name: path.file_name()?.to_string_lossy().into_owned(), path: path.to_path_buf(), is_dir: info.is_dir(), size: if info.is_dir() { 0 } else { info.len() }, modified, from: None })
 }
 
 /// 1536 -> "1.5 KB"
@@ -47,7 +47,7 @@ impl App {
         table.striped(true).sense(Sense::click_and_drag()).auto_shrink(false).cell_layout(egui::Layout::left_to_right(egui::Align::Center))
             .column(Column::remainder().at_least(100.0).clip(true)).column(Column::exact(size)).columns(Column::exact(modified), dated as usize)
             .header(26.0, |mut header| {
-                for (title, by) in [("Name", Sort::Name), ("Size", Sort::Size), ("Modified", Sort::Modified)].into_iter().take(2 + dated as usize) {
+                for (title, by) in [("Name", Sort::Name), ("Size", Sort::Size), (if self.in_trash() { "Deleted" } else { "Modified" }, Sort::Modified)].into_iter().take(2 + dated as usize) {
                     header.col(|ui| {
                         let mark = if self.sort != by { "" } else if self.descending { "  v" } else { "  ^" };
                         if ui.add(egui::Button::new(RichText::new(format!("{title}{mark}")).strong()).frame(false)).clicked() { sort = Some(by); }

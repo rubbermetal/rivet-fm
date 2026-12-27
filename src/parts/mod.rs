@@ -6,6 +6,7 @@ mod new_file;
 mod new_folder;
 mod open_with;
 mod properties;
+mod purge;
 mod rename;
 pub mod transfer;
 pub mod unpack;
@@ -15,13 +16,13 @@ use eframe::egui::{self, Key, Modifiers, RichText};
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq)]
-pub enum Part { NewFolder, NewFile, Rename, Copy, Cut, Paste, Delete, Properties, OpenWith, Unpack }
+pub enum Part { NewFolder, NewFile, Rename, Copy, Cut, Paste, Delete, Properties, OpenWith, Unpack, Restore, Purge, EmptyTrash }
 
 impl Part {
     pub const ALL: [Part; 8] = [Part::NewFolder, Part::NewFile, Part::Rename, Part::Copy, Part::Cut, Part::Paste, Part::Delete, Part::Properties];
 
     pub fn label(self) -> &'static str {
-        match self { Part::NewFolder => "New Folder", Part::NewFile => "New File", Part::Rename => "Rename", Part::Copy => "Copy", Part::Cut => "Cut", Part::Paste => "Paste", Part::Delete => "Delete", Part::Properties => "Properties", Part::OpenWith => "Other Program", Part::Unpack => "Unpack" }
+        match self { Part::NewFolder => "New Folder", Part::NewFile => "New File", Part::Rename => "Rename", Part::Copy => "Copy", Part::Cut => "Cut", Part::Paste => "Paste", Part::Delete => "Delete", Part::Properties => "Properties", Part::OpenWith => "Other Program", Part::Unpack => "Unpack", Part::Restore => "Restore", Part::Purge => "Delete For Good", Part::EmptyTrash => "Empty Trash" }
     }
 
     pub fn key(self) -> Option<(Modifiers, Key)> {
@@ -32,21 +33,25 @@ impl Part {
             Part::Delete => (Modifiers::NONE, Key::Delete),
             Part::Properties => (Modifiers::ALT, Key::Enter),
             Part::Copy | Part::Cut | Part::Paste => return None, // App::keys calls them
-            Part::OpenWith | Part::Unpack => return None,
+            Part::OpenWith | Part::Unpack | Part::Restore | Part::Purge | Part::EmptyTrash => return None,
         })
     }
 
     /// Its keys as the menus show them.
     pub fn keys(self) -> &'static str {
-        match self { Part::NewFolder => "Ctrl+Shift+N", Part::NewFile => "Ctrl+N", Part::Rename => "F2", Part::Copy => "Ctrl+C", Part::Cut => "Ctrl+X", Part::Paste => "Ctrl+V", Part::Delete => "Del", Part::Properties => "Alt+Enter", Part::OpenWith | Part::Unpack => "" }
+        match self { Part::NewFolder => "Ctrl+Shift+N", Part::NewFile => "Ctrl+N", Part::Rename => "F2", Part::Copy => "Ctrl+C", Part::Cut => "Ctrl+X", Part::Paste => "Ctrl+V", Part::Delete => "Del", Part::Properties => "Alt+Enter", Part::Purge => "Del", Part::OpenWith | Part::Unpack | Part::Restore | Part::EmptyTrash => "" }
     }
 
     /// Whether it can be chosen now.
     pub fn ready(self, app: &App) -> bool {
+        if app.in_trash() {
+            return match self { Part::Restore | Part::Purge | Part::Delete => !app.selected.is_empty(), Part::EmptyTrash => !app.all.is_empty(), _ => false };
+        }
         match self {
             // Search results come from many folders: there is no place to put something new.
             Part::NewFolder | Part::NewFile => app.search.is_none(),
             Part::Rename | Part::Properties => app.selected.len() == 1,
+            Part::Restore | Part::Purge | Part::EmptyTrash => false,
             Part::OpenWith | Part::Unpack => app.selected.len() == 1 && app.selected[0].is_file(),
             Part::Copy | Part::Cut | Part::Delete => !app.selected.is_empty(),
             Part::Paste => app.search.is_none() && !app.clipboard.is_empty(),
@@ -62,7 +67,10 @@ impl Part {
             Part::Copy => transfer::copy(app, false),
             Part::Cut => transfer::copy(app, true),
             Part::Paste => transfer::paste(app),
-            Part::Delete => delete::open(app),
+            Part::Delete if !app.in_trash() => delete::open(app),
+            Part::Delete | Part::Purge => purge::open(app, false),
+            Part::EmptyTrash => purge::open(app, true),
+            Part::Restore => app.restore_selected(),
             Part::Properties => properties::open(app),
             Part::OpenWith => open_with::open(app),
             Part::Unpack => unpack::open(app),
@@ -75,10 +83,11 @@ impl Part {
             Part::NewFile => new_file::show(app, ctx),
             Part::Rename => rename::show(app, ctx),
             Part::Delete => delete::show(app, ctx),
+            Part::Purge | Part::EmptyTrash => purge::show(app, ctx),
             Part::Properties => properties::show(app, ctx),
             Part::OpenWith => open_with::show(app, ctx),
             Part::Unpack => unpack::show(app, ctx),
-            Part::Copy | Part::Cut | Part::Paste => {}
+            Part::Copy | Part::Cut | Part::Paste | Part::Restore => {}
         }
     }
 }

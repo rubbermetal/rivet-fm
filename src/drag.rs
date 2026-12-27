@@ -47,6 +47,7 @@ impl Mouse {
 impl App {
     /// The selected entries go with the mouse.
     pub fn start_drag(&mut self, ctx: &Context) {
+        if self.in_trash() { return; } // it would lose where it came from: Restore is the way
         let out = self.mouse.as_ref().map(|m| drag_out::start(&self.selected, m.window, ctx));
         self.drag = Some(Drag { paths: self.selected.clone(), outside: false, at: None, over: None, out });
     }
@@ -66,7 +67,7 @@ impl App {
             d.over = None;
             if !d.outside { d.at = if self.mouse.as_ref().is_none_or(Mouse::inside) { ctx.input(|i| i.pointer.latest_pos()) } else { None }; }
             // Without a place, as when the X server does not tell, the open folder gets it.
-            else if d.at.is_none() { d.over = Some((self.dir.clone(), Rect::NOTHING)); }
+            else if d.at.is_none() && self.dir.is_absolute() { d.over = Some((self.dir.clone(), Rect::NOTHING)); }
             if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) { self.cancel_drag(); }
         }
     }
@@ -78,6 +79,7 @@ impl App {
     /// `rect` stands for the folder `dir`: what is let go there goes into it.
     pub fn drop_here(&mut self, rect: Rect, dir: &Path) {
         let Some(d) = &mut self.drag else { return };
+        if dir.is_relative() { return; } // the trash
         if !d.at.is_some_and(|at| rect.contains(at)) { return; }
         // Not into itself, and not where everything is already.
         let fits = !d.paths.iter().any(|p| dir.starts_with(p)) && d.paths.iter().any(|p| p.parent() != Some(dir));

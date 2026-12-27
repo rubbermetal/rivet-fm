@@ -76,7 +76,7 @@ impl App {
                 ui.separator();
                 self.select_items(ui);
                 ui.separator();
-                if item(ui, true, "Search", "Ctrl+F") { self.open_search(); }
+                if item(ui, !self.in_trash(), "Search", "Ctrl+F") { self.open_search(); }
             });
             ui.menu_button("View", |ui| {
                 ui.set_min_width(210.0);
@@ -86,7 +86,7 @@ impl App {
                 ui.set_min_width(210.0);
                 if item(ui, !self.back.is_empty(), "Back", "Alt+Left") { self.step(true); }
                 if item(ui, !self.forward.is_empty(), "Forward", "Alt+Right") { self.step(false); }
-                if item(ui, self.dir.parent().is_some(), "Up", "Alt+Up") { self.up(); }
+                if item(ui, self.above().is_some(), "Up", "Alt+Up") { self.up(); }
                 if item(ui, true, "Home", "Alt+Home") { self.go(crate::home()); }
             });
         });
@@ -97,7 +97,7 @@ impl App {
             ui.spacing_mut().item_spacing.x = 2.0;
             if arrow(ui, !self.back.is_empty(), false, "Back", &[[(0.4, -0.9), (-0.5, 0.0)], [(-0.5, 0.0), (0.4, 0.9)]]) { self.step(true); }
             if arrow(ui, !self.forward.is_empty(), false, "Forward", &[[(-0.4, -0.9), (0.5, 0.0)], [(0.5, 0.0), (-0.4, 0.9)]]) { self.step(false); }
-            if arrow(ui, self.dir.parent().is_some(), false, "Up", &[[(-0.9, 0.4), (0.0, -0.5)], [(0.0, -0.5), (0.9, 0.4)]]) { self.up(); }
+            if arrow(ui, self.above().is_some(), false, "Up", &[[(-0.9, 0.4), (0.0, -0.5)], [(0.0, -0.5), (0.9, 0.4)]]) { self.up(); }
             ui.add_space(6.0);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let filter = egui::TextEdit::singleline(&mut self.filter).hint_text("Filter").desired_width(170.0).margin(vec2(8.0, 6.0));
@@ -123,7 +123,7 @@ impl App {
 
     fn address(&mut self, ui: &mut Ui) {
         ui.spacing_mut().button_padding.x = 4.0;
-        let steps: Vec<PathBuf> = self.dir.ancestors().map(Path::to_path_buf).collect();
+        let steps: Vec<PathBuf> = self.dir.ancestors().filter(|p| !p.as_os_str().is_empty()).map(Path::to_path_buf).collect();
         for (i, step) in steps.into_iter().rev().enumerate() {
             if i > 0 {
                 let (rect, _) = ui.allocate_exact_size(vec2(8.0, 20.0), Sense::hover());
@@ -141,6 +141,7 @@ impl App {
     /// The menu for the selected entries. Returns true when Open was chosen.
     pub fn entry_menu(&mut self, ui: &mut Ui) -> bool {
         ui.set_min_width(210.0);
+        if self.in_trash() { self.part_items(ui, &[Part::Restore, Part::Purge]); return false; }
         let open = item(ui, self.selected.len() == 1, "Open", "Enter");
         if let [path] = &self.selected[..] && path.is_dir() && item(ui, true, "Open in New Tab", "") { self.open_tab(path.clone(), true); }
         if let [path] = &self.selected[..] && path.is_file() {
@@ -169,9 +170,11 @@ impl App {
     /// The menu for the empty space in a folder.
     pub fn folder_menu(&mut self, ui: &mut Ui) {
         ui.set_min_width(210.0);
-        self.part_items(ui, &[Part::NewFolder, Part::NewFile]);
-        ui.separator();
-        self.part_items(ui, &[Part::Paste]);
+        if self.in_trash() { self.part_items(ui, &[Part::EmptyTrash]); } else {
+            self.part_items(ui, &[Part::NewFolder, Part::NewFile]);
+            ui.separator();
+            self.part_items(ui, &[Part::Paste]);
+        }
         self.select_items(ui);
         ui.separator();
         self.view_items(ui);

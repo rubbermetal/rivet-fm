@@ -67,6 +67,18 @@ fn transfer(sources: &[PathBuf], dir: &Path, cut: bool, progress: &Progress) -> 
     out
 }
 
+/// Moves one entry into `dir` under a name of its own, or that name with a number when it is taken.
+pub fn move_as(source: &Path, dir: &Path, name: &str) -> io::Result<PathBuf> {
+    let to = free_name(dir, name);
+    if fs::rename(source, &to).is_ok() { return Ok(to); }
+    let progress = Progress::default();
+    let mut work = Work { progress: &progress, made: vec![], failed: vec![] };
+    let result = work.put(source, &to).and_then(|()| work.failed.first().map_or(Ok(()), |f| Err(io::Error::other(f.clone()))));
+    if let Err(e) = result { work.undo(); return Err(e); }
+    work.leave();
+    Ok(to)
+}
+
 /// Adds the size of an entry, with everything inside, to what there is to do.
 fn measure(path: &Path, progress: &Progress) {
     if progress.stopped() { return; }

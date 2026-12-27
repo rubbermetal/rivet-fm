@@ -19,10 +19,12 @@ fn home(variable: &str, usual: &str) -> PathBuf {
     env::var_os(variable).filter(|v| !v.is_empty()).map_or_else(|| crate::home().join(usual), PathBuf::from)
 }
 
+pub fn data_home() -> PathBuf { home("XDG_DATA_HOME", ".local/share") }
+
 /// Where data of programs is, the user's own first.
 fn data_dirs() -> Vec<PathBuf> {
     let system = env::var("XDG_DATA_DIRS").ok().filter(|v| !v.is_empty()).unwrap_or("/usr/local/share:/usr/share".into());
-    std::iter::once(home("XDG_DATA_HOME", ".local/share")).chain(system.split(':').map(PathBuf::from)).collect()
+    std::iter::once(data_home()).chain(system.split(':').map(PathBuf::from)).collect()
 }
 
 fn in_path(program: &str) -> bool {
