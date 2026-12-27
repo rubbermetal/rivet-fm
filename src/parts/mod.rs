@@ -41,10 +41,11 @@ impl Part {
     /// Whether it can be chosen now.
     pub fn ready(self, app: &App) -> bool {
         match self {
-            Part::NewFolder | Part::NewFile => true,
+            // Search results come from many folders: there is no place to put something new.
+            Part::NewFolder | Part::NewFile => app.search.is_none(),
             Part::Rename | Part::Properties => app.selected.len() == 1,
             Part::Copy | Part::Cut | Part::Delete => !app.selected.is_empty(),
-            Part::Paste => !app.clipboard.is_empty(),
+            Part::Paste => app.search.is_none() && !app.clipboard.is_empty(),
         }
     }
 
@@ -115,8 +116,8 @@ pub fn fail(app: &mut App, message: String) {
 }
 
 /// What is wrong with a new name in the current folder, if anything.
-pub fn name_problem(app: &App, name: &str) -> Option<String> {
+pub fn name_problem(folder: &std::path::Path, name: &str) -> Option<String> {
     if name.is_empty() || name == "." || name == ".." { return Some("Enter a name".into()); }
     if name.contains('/') { return Some("A name cannot contain /".into()); }
-    app.dir.join(name).symlink_metadata().is_ok().then(|| format!("{name} already exists"))
+    folder.join(name).symlink_metadata().is_ok().then(|| format!("{name} already exists"))
 }

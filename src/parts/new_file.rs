@@ -9,7 +9,7 @@ pub fn open(app: &mut App) {
 
 pub fn show(app: &mut App, ctx: &egui::Context) {
     let Some(name) = ask_text(app, ctx, "New file", "Create", "New file".len()) else { return };
-    if let Some(problem) = name_problem(app, &name) { return fail(app, problem); }
+    if let Some(problem) = name_problem(&app.dir, &name) { return fail(app, problem); }
     let path = app.dir.join(&name);
     // create_new: the file is made only when nothing else has that name, so an existing file is never overwritten.
     match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {

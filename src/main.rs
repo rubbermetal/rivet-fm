@@ -1,9 +1,10 @@
 //! A file manager. Usage: files [FOLDER]
-//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. parts/: one file for each thing it can do.
+//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. parts/: one file for each thing it can do.
 mod icons;
 mod list;
 mod menu;
 mod parts;
+mod search;
 
 use eframe::egui::{self, Key, Modifiers, RichText};
 use parts::Part;
@@ -36,6 +37,7 @@ pub struct Dialog {
 
 pub struct App {
     pub dir: PathBuf,
+    all: Vec<Entry>,               // what is in the folder
     pub entries: Vec<Entry>,       // what the list shows, sorted and filtered
     pub selected: Vec<PathBuf>,    // the marked entries
     pub anchor: Option<usize>,     // where a Shift selection starts
@@ -48,6 +50,7 @@ pub struct App {
     pub descending: bool,
     pub show_hidden: bool,
     pub filter: String,
+    pub search: Option<search::Search>, // while its bar is open, the list shows what it found
     pub status: String,            // the message in the bottom line
     pub dialog: Option<Dialog>,
     pub clipboard: Vec<PathBuf>,   // copied or cut entries
@@ -58,7 +61,7 @@ pub struct App {
 
 impl App {
     fn new(dir: PathBuf) -> Self {
-        let mut app = App { dir, entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(),
+        let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
             status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, back: vec![], forward: vec![] };
         app.reload();
         app
@@ -66,14 +69,26 @@ impl App {
 
     /// Reads the folder again. Call it after every change on the disk. Entries that are gone are no longer selected.
     pub fn reload(&mut self) {
+        if let Some(s) = &mut self.search {
+            s.found = s.found.iter().filter_map(|e| list::entry(&e.path)).collect();
+        } else {
+            self.all = match std::fs::read_dir(&self.dir) {
+                Ok(items) => items.flatten().filter_map(|i| list::entry(&i.path())).collect(),
+                Err(e) => {
+                    self.status = format!("Cannot read {}: {e}", self.dir.display());
+                    vec![]
+                }
+            };
+        }
+        self.selected.retain(|p| p.symlink_metadata().is_ok());
+        self.arrange();
+    }
+
+    /// Filters and sorts what was read or found.
+    pub fn arrange(&mut self) {
         let filter = self.filter.to_lowercase();
-        self.entries = match std::fs::read_dir(&self.dir) {
-            Ok(items) => items.flatten().filter_map(|i| list::entry(&i.path())).filter(|e| (self.show_hidden || !e.name.starts_with('.')) && e.name.to_lowercase().contains(&filter)).collect(),
-            Err(e) => {
-                self.status = format!("Cannot read {}: {e}", self.dir.display());
-                vec![]
-            }
-        };
+        let from = self.search.as_ref().map_or(&self.all, |s| if s.text.trim().is_empty() { &self.all } else { &s.found });
+        self.entries = from.iter().filter(|e| (self.show_hidden || !e.name.starts_with('.')) && e.name.to_lowercase().contains(&filter)).cloned().collect();
         let (sort, down) = (self.sort, self.descending);
         self.entries.sort_by(|a, b| {
             let order = match sort {
@@ -83,7 +98,6 @@ impl App {
             };
             b.is_dir.cmp(&a.is_dir).then(if down { order.reverse() } else { order })
         });
-        self.selected.retain(|p| p.symlink_metadata().is_ok());
         // The numbers belong to the old list: follow the selected entry, or stay near the same place.
         let last = self.entries.len().checked_sub(1);
         self.cursor = match &self.selected[..] {
@@ -113,6 +127,7 @@ impl App {
         self.anchor = None;
         self.cursor = None;
         self.filter.clear();
+        self.search = None;
         self.status.clear();
         self.reload();
     }
@@ -143,6 +158,7 @@ impl App {
     }
 
     fn keys(&mut self, ctx: &egui::Context) {
+        if self.dialog.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::F)) { self.open_search(); }
         if self.dialog.is_some() || ctx.wants_keyboard_input() {
             return;
         }
@@ -177,7 +193,7 @@ impl App {
         if pressed(Modifiers::CTRL, Key::Num2) { self.icon_view = false; self.scroll = true; }
         if pressed(Modifiers::NONE, Key::Backspace) { self.up(); }
         if pressed(Modifiers::NONE, Key::F5) { self.reload(); }
-        if pressed(Modifiers::NONE, Key::Escape) { self.selected.clear(); }
+        if pressed(Modifiers::NONE, Key::Escape) { if self.selected.is_empty() { self.close_search(); } else { self.selected.clear(); } }
         if pressed(Modifiers::NONE, Key::Enter) && let [one] = &self.selected[..] { self.open_entry(one.clone()); }
         self.move_keys(ctx);
     }
@@ -207,9 +223,13 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        self.take_found(ctx);
         self.keys(ctx);
         egui::TopBottomPanel::top("menu").show(ctx, |ui| self.menu_bar(ui));
         egui::TopBottomPanel::top("address").frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(6.0)).show(ctx, |ui| self.address_bar(ui));
+        if self.search.is_some() {
+            egui::TopBottomPanel::top("search").frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(6.0)).show(ctx, |ui| self.search_bar(ui));
+        }
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
             ui.horizontal(|ui| {
                 ui.label(format!("{} item{}, {} selected", self.entries.len(), if self.entries.len() == 1 { "" } else { "s" }, self.selected.len()));

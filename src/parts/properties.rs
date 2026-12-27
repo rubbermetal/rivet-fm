@@ -81,7 +81,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     let mut changed = vec![];
     if edit.name != info.name {
         match rename(&path, &edit.name) {
-            Ok(to) => { changed.push(format!("renamed to {}", file_name(&to))); path = to; }
+            Ok(to) => { changed.push(format!("renamed to {}", file_name(&to))); app.renamed(&path, &to); path = to; }
             Err(problem) => { fail(app, problem); STATE.with(|s| *s.borrow_mut() = Some((path, info, edit))); return; }
         }
     }

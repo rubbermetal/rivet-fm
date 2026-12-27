@@ -54,7 +54,11 @@ impl App {
                 let i = row.index();
                 let e = &entries[i];
                 row.set_selected(self.selected.contains(&e.path));
-                row.col(|ui| { icon(ui, e.is_dir); ui.label(&e.name); });
+                row.col(|ui| {
+                    icon(ui, e.is_dir);
+                    ui.label(&e.name);
+                    if let Some(place) = self.found_in(e) { ui.label(RichText::new(place).weak()); }
+                });
                 row.col(|ui| { ui.label(if e.is_dir { String::new() } else { human_size(e.size) }); });
                 row.col(|ui| { ui.label(&e.modified); });
                 self.clicks(&row.response(), i, &mut opened);
@@ -105,7 +109,7 @@ impl App {
         }
     }
 
-    fn mark(&mut self, i: usize, keys: egui::Modifiers) {
+    pub fn mark(&mut self, i: usize, keys: egui::Modifiers) {
         let path = self.entries[i].path.clone();
         self.cursor = Some(i);
         if keys.shift {

@@ -9,7 +9,7 @@ pub fn open(app: &mut App) {
 
 pub fn show(app: &mut App, ctx: &egui::Context) {
     let Some(name) = ask_text(app, ctx, "New folder", "Create", "New folder".len()) else { return };
-    if let Some(problem) = name_problem(app, &name) { return fail(app, problem); }
+    if let Some(problem) = name_problem(&app.dir, &name) { return fail(app, problem); }
     let path = app.dir.join(&name);
     match std::fs::create_dir(&path) {
         Ok(()) => {

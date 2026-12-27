@@ -34,7 +34,10 @@ impl App {
                 let short = name.elided;
                 ui.painter().galley(pos2(rect.center().x, rect.top() + 62.0), name, color);
                 self.clicks(&r, i, &mut opened);
-                if short { r.on_hover_text(&e.name); }
+                match self.found_in(e) {
+                    Some(place) => { r.on_hover_text(format!("{}\n{place}", e.name)); }
+                    None => if short { r.on_hover_text(&e.name); }
+                }
             }
         });
         self.scroll = false;

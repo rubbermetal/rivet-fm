@@ -65,6 +65,8 @@ impl App {
                 self.part_items(ui, &[Part::Cut, Part::Copy, Part::Paste]);
                 ui.separator();
                 self.select_items(ui);
+                ui.separator();
+                if item(ui, true, "Search", "Ctrl+F") { self.open_search(); }
             });
             ui.menu_button("View", |ui| {
                 ui.set_min_width(210.0);
@@ -125,6 +127,10 @@ impl App {
     pub fn entry_menu(&mut self, ui: &mut Ui) -> bool {
         ui.set_min_width(210.0);
         let open = item(ui, self.selected.len() == 1, "Open", "Enter");
+        if self.search.is_some() && item(ui, self.selected.len() == 1, "Show in Its Folder", "") {
+            let path = self.selected[0].clone();
+            if let Some(folder) = path.parent() { self.go(folder.to_path_buf()); self.select(&path); }
+        }
         ui.separator();
         self.part_items(ui, &[Part::Cut, Part::Copy, Part::Paste]);
         ui.separator();
