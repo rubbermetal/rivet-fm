@@ -13,11 +13,12 @@ impl App {
         self.columns = ((area.x - 12.0) / CELL.x).max(1.0) as usize;
         self.page = (area.y / CELL.y).max(1.0) as usize * self.columns;
         let columns = self.columns;
+        let scroll = std::mem::take(&mut self.scroll);
         egui::ScrollArea::vertical().auto_shrink(false).show_viewport(ui, |ui, seen| {
             let start = ui.min_rect().min;
             ui.set_height(entries.len().div_ceil(columns) as f32 * CELL.y);
             let place = |i: usize| Rect::from_min_size(start + vec2((i % columns) as f32 * CELL.x, (i / columns) as f32 * CELL.y), CELL);
-            if self.scroll && let Some(i) = self.cursor { ui.scroll_to_rect(place(i), None); }
+            if scroll && let Some(i) = self.cursor { ui.scroll_to_rect(place(i), None); }
             let (first, last) = ((seen.min.y / CELL.y) as usize * columns, ((seen.max.y / CELL.y) as usize + 1) * columns);
             for i in first..last.min(entries.len()) {
                 let e = &entries[i];
@@ -40,7 +41,6 @@ impl App {
                 }
             }
         });
-        self.scroll = false;
         if let Some(path) = opened { self.open_entry(path); }
     }
 }

@@ -80,10 +80,12 @@ impl App {
 
     /// The clicks on entry i. `opened` gets its path when it is to be opened.
     pub fn clicks(&mut self, r: &egui::Response, i: usize, opened: &mut Option<PathBuf>) {
-        let path = self.entries[i].path.clone();
+        // A menu can change the folder or the tab while the old list is still being drawn.
+        let Some((path, is_dir)) = self.entries.get(i).map(|e| (e.path.clone(), e.is_dir)) else { return };
         if r.clicked() { self.mark(i, r.ctx.input(|i| i.modifiers)); }
         if r.secondary_clicked() && !self.selected.contains(&path) { self.mark(i, Default::default()); }
         if r.double_clicked() { *opened = Some(path.clone()); }
+        if r.middle_clicked() && is_dir { self.open_tab(path.clone(), false); }
         r.context_menu(|ui| {
             if self.entry_menu(ui) { *opened = Some(path); }
         });
@@ -110,7 +112,7 @@ impl App {
     }
 
     pub fn mark(&mut self, i: usize, keys: egui::Modifiers) {
-        let path = self.entries[i].path.clone();
+        let Some(path) = self.entries.get(i).map(|e| e.path.clone()) else { return };
         self.cursor = Some(i);
         if keys.shift {
             let from = *self.anchor.get_or_insert(i);

@@ -1,11 +1,12 @@
 //! A file manager. Usage: files [FOLDER]; files --type FILE tells its type and the programs for it, the default first
-//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
+//! main.rs: state, keys and window. menu.rs: menus and address bar. list.rs: the file list and selecting. icons.rs: the icon view. search.rs: search in folders. tabs.rs: tabs. programs.rs: types of files and the programs for them. parts/: one file for each thing it can do.
 mod icons;
 mod list;
 mod menu;
 mod parts;
 mod programs;
 mod search;
+mod tabs;
 
 use eframe::egui::{self, Key, Modifiers, RichText};
 use parts::Part;
@@ -61,6 +62,9 @@ pub struct App {
     pub always: bool,              // and its check box
     pub fitting: Option<(PathBuf, Vec<Program>)>, // see fitting()
     pub unpacking: Vec<std::sync::mpsc::Receiver<Result<PathBuf, String>>>,
+    tabs: Vec<tabs::Tab>,          // see tabs.rs
+    tab: usize,                    // the open one
+    tab_seen: Option<(u64, usize)>, // the open tab and the number of tabs when it was last brought into view
     back: Vec<PathBuf>,
     forward: Vec<PathBuf>,
 }
@@ -68,7 +72,7 @@ pub struct App {
 impl App {
     fn new(dir: PathBuf) -> Self {
         let mut app = App { dir, all: vec![], entries: vec![], selected: vec![], anchor: None, cursor: None, scroll: false, icon_view: false, columns: 1, page: 1, sort: Sort::Name, descending: false, show_hidden: false, filter: String::new(), search: None,
-            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], back: vec![], forward: vec![] };
+            status: String::new(), dialog: None, clipboard: vec![], clipboard_cut: false, choices: vec![], always: false, fitting: None, unpacking: vec![], tabs: vec![tabs::Tab::new(0, PathBuf::new(), false, Sort::Name, false)], tab: 0, tab_seen: None, back: vec![], forward: vec![] };
         app.reload();
         app
     }
@@ -187,6 +191,7 @@ impl App {
 
     fn keys(&mut self, ctx: &egui::Context) {
         if self.dialog.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::F)) { self.open_search(); }
+        if self.dialog.is_none() { self.tab_keys(ctx); }
         if self.dialog.is_some() || ctx.wants_keyboard_input() {
             return;
         }
@@ -243,7 +248,8 @@ impl App {
         ui.label(RichText::new("PLACES").small().weak());
         ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
             for (name, path) in places {
-                if ui.selectable_label(self.dir == path, name).clicked() { self.go(path); }
+                let r = ui.selectable_label(self.dir == path, name);
+                if r.clicked() { self.go(path); } else if r.middle_clicked() { self.open_tab(path, false); }
             }
         });
     }
@@ -255,6 +261,7 @@ impl eframe::App for App {
         parts::unpack::finished(self);
         self.keys(ctx);
         egui::TopBottomPanel::top("menu").show(ctx, |ui| self.menu_bar(ui));
+        if self.tabs.len() > 1 { egui::TopBottomPanel::top("tabs").show(ctx, |ui| self.tab_bar(ui)); }
         egui::TopBottomPanel::top("address").frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(6.0)).show(ctx, |ui| self.address_bar(ui));
         if self.search.is_some() {
             egui::TopBottomPanel::top("search").frame(egui::Frame::side_top_panel(&ctx.style()).inner_margin(6.0)).show(ctx, |ui| self.search_bar(ui));
@@ -267,7 +274,7 @@ impl eframe::App for App {
             });
         });
         egui::SidePanel::left("places").default_width(150.0).show(ctx, |ui| self.places(ui));
-        egui::CentralPanel::default().show(ctx, |ui| if self.icon_view { self.icons(ui) } else { self.list(ui) });
+        egui::CentralPanel::default().show(ctx, |ui| ui.push_id(self.tab_id(), |ui| if self.icon_view { self.icons(ui) } else { self.list(ui) }));
         if let Some(part) = self.dialog.as_ref().map(|d| d.part) { part.show(self, ctx); }
     }
 }

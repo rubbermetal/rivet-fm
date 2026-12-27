@@ -9,7 +9,7 @@ fn item(ui: &mut Ui, enabled: bool, label: &str, keys: &str) -> bool {
 }
 
 /// A flat button with a sign drawn from lines (on: it is the one in use), given in a square from -1 to 1.
-fn arrow(ui: &mut Ui, enabled: bool, on: bool, hint: &str, lines: &[[(f32, f32); 2]]) -> bool {
+pub fn arrow(ui: &mut Ui, enabled: bool, on: bool, hint: &str, lines: &[[(f32, f32); 2]]) -> bool {
     let (rect, r) = ui.allocate_exact_size(vec2(30.0, 28.0), if enabled { Sense::click() } else { Sense::hover() });
     let style = if enabled { *ui.style().interact(&r) } else { ui.visuals().widgets.noninteractive };
     if on { ui.painter().rect_filled(rect, 4.0, ui.visuals().selection.bg_fill); }
@@ -60,6 +60,9 @@ impl App {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| {
                 ui.set_min_width(210.0);
+                if item(ui, true, "New Tab", "Ctrl+T") { self.open_tab(self.dir.clone(), true); }
+                if item(ui, self.tabs.len() > 1, "Close Tab", "Ctrl+W") { self.close_tab(self.tab); }
+                ui.separator();
                 self.part_items(ui, &[Part::NewFolder, Part::NewFile]);
                 ui.separator();
                 self.part_items(ui, &[Part::Rename, Part::Delete, Part::Properties]);
@@ -125,7 +128,8 @@ impl App {
                 ui.painter().line_segment([pos2(c.x + 2.0, c.y), pos2(c.x - 1.5, c.y + 4.0)], stroke);
             }
             let name = step.file_name().map_or("/".into(), |n| n.to_string_lossy().into_owned());
-            if ui.add(Button::new(name).frame_when_inactive(false)).clicked() && step != self.dir { self.go(step); }
+            let r = ui.add(Button::new(name).frame_when_inactive(false));
+            if r.middle_clicked() { self.open_tab(step, false); } else if r.clicked() && step != self.dir { self.go(step); }
         }
     }
 
@@ -133,6 +137,7 @@ impl App {
     pub fn entry_menu(&mut self, ui: &mut Ui) -> bool {
         ui.set_min_width(210.0);
         let open = item(ui, self.selected.len() == 1, "Open", "Enter");
+        if let [path] = &self.selected[..] && path.is_dir() && item(ui, true, "Open in New Tab", "") { self.open_tab(path.clone(), true); }
         if let [path] = &self.selected[..] && path.is_file() {
             let path = path.clone();
             ui.menu_button("Open With", |ui| {

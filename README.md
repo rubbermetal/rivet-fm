@@ -19,6 +19,9 @@ files --type a.php    # its type and the programs for it, the default first
 | Ctrl+C, Ctrl+X, Ctrl+V | copy, cut, paste (never overwrites: `a (2).txt`) |
 | Ctrl+A, Ctrl+Shift+A | select all, invert |
 | Ctrl+F | search in the open folder and everything inside it |
+| Ctrl+T, Ctrl+W | new tab, close tab |
+| Ctrl+Tab, Ctrl+Shift+Tab (or Ctrl+Page Down, Page Up) | next tab, previous tab |
+| Middle click | on a folder: open it in a tab; on a tab: close it |
 | Ctrl+1, Ctrl+2 | icons, details |
 | Ctrl+H, F5, Ctrl+Q | hidden files, refresh, quit |
 
@@ -26,7 +29,7 @@ A file opens in the default program for its type (`~/.config/mimeapps.list`), el
 
 ## Source
 
-`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `search.rs` search · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
+`src/main.rs` state, keys, window · `menu.rs` menus and address bar · `list.rs` details view and selecting · `icons.rs` icon view · `search.rs` search · `tabs.rs` tabs · `programs.rs` types of files and their programs · `parts/` one file for each thing it can do.
 
 ## Test
 
