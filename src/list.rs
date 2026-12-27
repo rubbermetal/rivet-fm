@@ -92,6 +92,7 @@ impl App {
             self.start_drag(&r.ctx);
         }
         if r.clicked() { self.mark(i, r.ctx.input(|i| i.modifiers)); }
+        if r.secondary_clicked() { self.fitting = None; }
         if r.secondary_clicked() && !self.selected.contains(&path) { self.mark(i, Default::default()); }
         if r.double_clicked() { *opened = Some(path.clone()); }
         if r.middle_clicked() && is_dir { self.open_tab(path.clone(), false); }

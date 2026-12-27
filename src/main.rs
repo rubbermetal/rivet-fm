@@ -197,6 +197,7 @@ impl App {
         if path.is_dir() { return self.go(path); }
         self.select(&path);
         self.scroll = false;
+        self.fitting = None; // a program may have been installed since
         if parts::unpack::can(&path) { return Part::Unpack.open(self); }
         match self.fitting(&path).first() {
             Some(program) => self.launch(&program.clone(), &path),
