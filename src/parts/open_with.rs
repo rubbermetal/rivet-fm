@@ -6,7 +6,7 @@ use eframe::egui::{self, Button, RichText};
 pub fn open(app: &mut App) {
     let targets = app.selected.clone();
     open_dialog(app, Part::OpenWith, targets, "");
-    app.choices = programs::all();
+    app.choices = programs::all().into_iter().filter(|p| p.shown).collect();
     app.always = false;
 }
 

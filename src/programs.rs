@@ -11,6 +11,7 @@ pub struct Program {
     pub name: String,
     exec: String,
     terminal: bool,
+    pub shown: bool, // false: not for lists, but it can be the default for a type
     types: Vec<String>,
 }
 
@@ -76,7 +77,7 @@ fn kinds(mime: &str) -> Vec<String> {
     kinds
 }
 
-/// Every installed program with a menu entry, by name.
+/// Every installed program, by name.
 pub fn all() -> Vec<Program> {
     let mut found: HashMap<String, Option<Program>> = HashMap::new();
     for dir in data_dirs() {
@@ -86,8 +87,8 @@ pub fn all() -> Vec<Program> {
             let entry = group(&fs::read_to_string(file.path()).unwrap_or_default(), "Desktop Entry");
             let get = |k: &str| entry.get(k).cloned().unwrap_or_default();
             let there = words(&get("Exec")).first().is_some_and(|p| in_path(p)) && (get("TryExec").is_empty() || in_path(&get("TryExec")));
-            let program = Program { id: id.clone(), name: get("Name"), exec: get("Exec"), terminal: get("Terminal") == "true", types: items(&get("MimeType")).map(String::from).collect() };
-            found.insert(id, (there && get("Hidden") != "true" && get("Type") == "Application" && (get("NoDisplay") != "true" || !program.types.is_empty())).then_some(program));
+            let program = Program { id: id.clone(), name: get("Name"), exec: get("Exec"), terminal: get("Terminal") == "true", shown: get("NoDisplay") != "true", types: items(&get("MimeType")).map(String::from).collect() };
+            found.insert(id, (there && get("Hidden") != "true" && get("Type") == "Application").then_some(program));
         }
     }
     let mut all: Vec<Program> = found.into_values().flatten().collect();
